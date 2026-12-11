@@ -1,0 +1,9 @@
+{
+  "uuid": "pact-pools@pxke.me",
+  "name": "Pact Pools Tracker",
+  "description": "Track your Algorand Pact.fi liquidity pool contributions, live token composition, and APR in the GNOME top bar. Click any pool in the dropdown to pin it to the top bar.",
+  "url": "https://github.com/PXke/pact-pools-gnome",
+  "settings-schema": "org.gnome.shell.extensions.pact-pools",
+  "shell-version": ["48", "49", "50"],
+  "version": 1
+}

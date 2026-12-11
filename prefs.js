@@ -1,0 +1,188 @@
+// Preferences dialog for Pact Pools Tracker (GTK4 + Libadwaita, GNOME 48–50).
+
+import Adw from 'gi://Adw';
+import Gio from 'gi://Gio';
+import Gtk from 'gi://Gtk';
+
+import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
+
+import {parseWalletAddresses} from './lib/pact.js';
+
+export default class PactPoolsPreferences extends ExtensionPreferences {
+    fillPreferencesWindow(window) {
+        const settings = this.getSettings();
+
+        const page = new Adw.PreferencesPage({
+            title: 'Pact Pools',
+            icon_name: 'preferences-system-symbolic',
+        });
+        window.add(page);
+
+        // --- Wallets group ---
+        const walletGroup = new Adw.PreferencesGroup({
+            title: 'Algorand Wallets (Read-Only)',
+            description: 'Enter one or more public Algorand MainNet addresses (one per line). Only public on-chain balances are read; private keys are never needed.',
+        });
+        page.add(walletGroup);
+
+        const textView = new Gtk.TextView({
+            monospace: true,
+            wrap_mode: Gtk.WrapMode.CHAR,
+            top_margin: 8,
+            bottom_margin: 8,
+            left_margin: 8,
+            right_margin: 8,
+        });
+        const currentWallets = settings.get_strv('wallet-addresses') || [];
+        textView.buffer.set_text(currentWallets.join('\n'), -1);
+
+        const scrolled = new Gtk.ScrolledWindow({
+            min_content_height: 90,
+            max_content_height: 180,
+            hexpand: true,
+            has_frame: true,
+            child: textView,
+        });
+
+        const statusLabel = new Gtk.Label({
+            xalign: 0,
+            wrap: true,
+            css_classes: ['dim-label', 'caption'],
+            margin_top: 6,
+        });
+
+        const saveBtn = new Gtk.Button({
+            label: 'Save Wallets',
+            halign: Gtk.Align.END,
+            margin_top: 8,
+            css_classes: ['suggested-action'],
+        });
+
+        const updateStatus = (text, isError = false) => {
+            statusLabel.set_text(text);
+            if (isError)
+                statusLabel.add_css_class('error');
+            else
+                statusLabel.remove_css_class('error');
+        };
+
+        const validateAndSave = () => {
+            const [start, end] = textView.buffer.get_bounds();
+            const raw = textView.buffer.get_text(start, end, false);
+            const {valid, invalid} = parseWalletAddresses(raw);
+            if (invalid.length > 0) {
+                updateStatus(
+                    `Ignored ${invalid.length} invalid address(es) (must be 58-char Algorand base32). Saved ${valid.length} valid address(es).`,
+                    true
+                );
+            } else if (valid.length === 0) {
+                updateStatus('Cleared saved wallets.');
+            } else {
+                updateStatus(`Saved ${valid.length} valid Algorand address${valid.length === 1 ? '' : 'es'}.`);
+            }
+            settings.set_strv('wallet-addresses', valid);
+            textView.buffer.set_text(valid.join('\n'), -1);
+        };
+
+        saveBtn.connect('clicked', validateAndSave);
+        updateStatus(
+            currentWallets.length > 0
+                ? `${currentWallets.length} wallet address${currentWallets.length === 1 ? '' : 'es'} configured.`
+                : 'No wallets configured yet.'
+        );
+
+        const walletBox = new Gtk.Box({
+            orientation: Gtk.Orientation.VERTICAL,
+            margin_top: 8,
+            margin_bottom: 8,
+            margin_start: 12,
+            margin_end: 12,
+        });
+        walletBox.append(scrolled);
+        walletBox.append(statusLabel);
+        walletBox.append(saveBtn);
+
+        const walletRow = new Adw.PreferencesRow({
+            activatable: false,
+            selectable: false,
+            child: walletBox,
+        });
+        walletGroup.add(walletRow);
+
+        // --- Display group ---
+        const displayGroup = new Adw.PreferencesGroup({
+            title: 'Top Bar & Refresh',
+            description: 'Tip: click any pool inside the top-bar dropdown menu to pin that pool instead of the total portfolio.',
+        });
+        page.add(displayGroup);
+
+        const intervalRow = new Adw.SpinRow({
+            title: 'Refresh interval (minutes)',
+            subtitle: 'How often to fetch updated pool reserves and balances',
+            adjustment: new Gtk.Adjustment({
+                lower: 1,
+                upper: 60,
+                step_increment: 1,
+                page_increment: 5,
+                value: settings.get_int('refresh-interval-minutes'),
+            }),
+        });
+        settings.bind(
+            'refresh-interval-minutes',
+            intervalRow,
+            'value',
+            Gio.SettingsBindFlags.DEFAULT
+        );
+        displayGroup.add(intervalRow);
+
+        const aprRow = new Adw.SwitchRow({
+            title: 'Show APR in top bar',
+            subtitle: 'Display the pinned pool APR (or weighted portfolio APR) next to the USD value',
+        });
+        settings.bind('show-apr-in-panel', aprRow, 'active', Gio.SettingsBindFlags.DEFAULT);
+        displayGroup.add(aprRow);
+
+        const compactRow = new Adw.SwitchRow({
+            title: 'Compact USD notation in top bar',
+            subtitle: 'Format large totals as $4.28k instead of $4,280.12',
+        });
+        settings.bind('compact-panel-usd', compactRow, 'active', Gio.SettingsBindFlags.DEFAULT);
+        displayGroup.add(compactRow);
+
+        const resetPinRow = new Adw.ActionRow({
+            title: 'Top-bar pinned target',
+            subtitle: `Current: ${settings.get_string('pinned-target')}`,
+        });
+        const resetPinBtn = new Gtk.Button({
+            label: 'Reset to Total',
+            valign: Gtk.Align.CENTER,
+        });
+        resetPinBtn.connect('clicked', () => {
+            settings.set_string('pinned-target', 'total');
+            resetPinRow.set_subtitle('Current: total');
+        });
+        resetPinRow.add_suffix(resetPinBtn);
+        displayGroup.add(resetPinRow);
+
+        // --- Endpoints group ---
+        const apiGroup = new Adw.PreferencesGroup({
+            title: 'API Endpoints (Advanced)',
+            description: 'Customize if you run your own Algorand node.',
+        });
+        page.add(apiGroup);
+
+        const algodRow = new Adw.EntryRow({
+            title: 'Algod REST URL',
+            text: settings.get_string('algod-url'),
+        });
+        settings.bind('algod-url', algodRow, 'text', Gio.SettingsBindFlags.DEFAULT);
+        apiGroup.add(algodRow);
+
+        const pactRow = new Adw.EntryRow({
+            title: 'Pact API v1 URL',
+            text: settings.get_string('pact-api-url'),
+        });
+        settings.bind('pact-api-url', pactRow, 'text', Gio.SettingsBindFlags.DEFAULT);
+        apiGroup.add(pactRow);
+    }
+}

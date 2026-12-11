@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist gettext-domain="pact-pools">
+  <schema id="org.gnome.shell.extensions.pact-pools" path="/org/gnome/shell/extensions/pact-pools/">
+    <key name="wallet-addresses" type="as">
+      <default>[]</default>
+      <summary>Algorand mainnet wallet addresses</summary>
+      <description>Read-only public Algorand addresses whose Pact.fi liquidity positions should be tracked.</description>
+    </key>
+    <key name="pinned-target" type="s">
+      <default>'total'</default>
+      <summary>Pinned top-bar metric</summary>
+      <description>'total' to display the full portfolio value, or a Pact poolId string to pin a specific pool in the top bar.</description>
+    </key>
+    <key name="refresh-interval-minutes" type="i">
+      <default>5</default>
+      <range min="1" max="60"/>
+      <summary>Refresh interval in minutes</summary>
+      <description>How often to refresh pool and wallet balances.</description>
+    </key>
+    <key name="show-apr-in-panel" type="b">
+      <default>true</default>
+      <summary>Show APR in top bar</summary>
+      <description>Display the current pool or weighted portfolio APR next to the USD value in the top bar.</description>
+    </key>
+    <key name="compact-panel-usd" type="b">
+      <default>false</default>
+      <summary>Compact USD format in top bar</summary>
+      <description>Use compact currency notation ($4.28k) instead of full dollars ($4,280.12) in the top bar.</description>
+    </key>
+    <key name="algod-url" type="s">
+      <default>'https://mainnet-api.algonode.cloud'</default>
+      <summary>Algorand MainNet algod API base URL</summary>
+      <description>Public or self-hosted algod REST endpoint used to read account asset balances and farm local state.</description>
+    </key>
+    <key name="pact-api-url" type="s">
+      <default>'https://app.pact.fi/api/v1'</default>
+      <summary>Pact API v1 base URL</summary>
+      <description>Pact.fi REST API base URL for pool reserves, TVL, APR, and farm metadata.</description>
+    </key>
+  </schema>
+</schemalist>

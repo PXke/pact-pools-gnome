@@ -1,0 +1,105 @@
+/* Pact Pools Tracker — GNOME Shell top bar & dropdown menu */
+
+.pact-panel-box {
+    spacing: 5px;
+}
+
+.pact-panel-title {
+    font-weight: 600;
+    opacity: 0.85;
+}
+
+.pact-panel-value {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.pact-panel-apr {
+    font-size: 0.85em;
+    color: #57e389;
+    font-variant-numeric: tabular-nums;
+}
+
+.pact-stale {
+    opacity: 0.55;
+}
+
+/* Dropdown menu */
+.pact-menu-section-hint {
+    font-size: 0.8em;
+    opacity: 0.6;
+}
+
+.pact-row-box {
+    spacing: 8px;
+}
+
+.pact-pin-dot {
+    width: 14px;
+    font-size: 0.9em;
+    color: #57e389;
+}
+
+.pact-pin-dot-inactive {
+    opacity: 0.2;
+}
+
+.pact-pool-vbox {
+    spacing: 2px;
+}
+
+.pact-pool-header {
+    spacing: 8px;
+}
+
+.pact-pool-pair {
+    font-weight: 700;
+}
+
+.pact-pool-meta {
+    font-size: 0.82em;
+    opacity: 0.65;
+}
+
+.pact-pool-usd {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.pact-pool-apr {
+    font-size: 0.85em;
+    color: #57e389;
+    font-variant-numeric: tabular-nums;
+}
+
+.pact-pool-comp {
+    font-size: 0.85em;
+    opacity: 0.82;
+    font-variant-numeric: tabular-nums;
+}
+
+.pact-pool-sub {
+    font-size: 0.78em;
+    opacity: 0.6;
+    font-variant-numeric: tabular-nums;
+}
+
+.pact-open-btn {
+    padding: 4px 6px;
+    border-radius: 6px;
+    opacity: 0.7;
+}
+
+.pact-open-btn:hover {
+    background-color: rgba(255, 255, 255, 0.12);
+    opacity: 1.0;
+}
+
+.pact-status-label {
+    font-size: 0.82em;
+    opacity: 0.65;
+}
+
+.pact-empty-label {
+    opacity: 0.75;
+}

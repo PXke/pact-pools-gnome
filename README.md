@@ -1,0 +1,43 @@
+# Pact Pools Tracker (GNOME Shell Extension)
+
+A lightweight, read-only GNOME Shell top-bar extension (GNOME 48–50) for tracking your **Pact.fi** liquidity pool contributions on **Algorand MainNet**.
+
+## Features
+
+- **Top-bar live tracker:** Displays your total Pact.fi LP portfolio USD value and weighted APR in the GNOME panel.
+- **Click-to-pin any pool:** Open the dropdown and click **Total Portfolio** or **any individual pool** to pin that metric to the top bar (saved across restarts).
+- **Full pool composition:** See your exact Token A + Token B amounts, USD value, pool share %, pool TVL, protocol/fee tier (constant-product, stableswap, weighted), and current APR.
+- **Includes farm-staked LP:** Automatically reads Pact farm local state (`Staked`) from algod so LP tokens staked in Pact farms are counted alongside wallet LP tokens.
+- **Multi-wallet support:** Track one or multiple public Algorand addresses in Preferences.
+- **One-click pool link:** Click the external-link icon on any pool row to open it directly on `app.pact.fi`.
+- **100% read-only & private:** Uses only public Algorand addresses via `mainnet-api.algonode.cloud` (configurable to your own node) and `app.pact.fi/api/v1`. No private keys, no analytics, no subprocesses.
+
+## Install from source
+
+```bash
+make install
+gnome-extensions enable pact-pools@pxke.me
+```
+
+Then open Preferences:
+
+```bash
+gnome-extensions prefs pact-pools@pxke.me
+```
+
+Paste one or more 58-character Algorand MainNet addresses and click **Save Wallets**.
+
+*(Note: on Wayland, if GNOME Shell does not immediately see a newly installed extension, log out and back in once before running `gnome-extensions enable pact-pools@pxke.me`.)*
+
+## Package for extensions.gnome.org (EGO)
+
+```bash
+make test
+make pack
+```
+
+This creates `pact-pools@pxke.me.shell-extension.zip` ready for submission to [extensions.gnome.org](https://extensions.gnome.org).
+
+## License
+
+MIT — see [LICENSE](LICENSE).
