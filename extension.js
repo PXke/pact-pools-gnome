@@ -137,7 +137,7 @@ export default class PactPoolsExtension extends Extension {
         };
         const onIntervalChange = () => this._resetTimer();
 
-        for (const key of ['pinned-target', 'show-apr-in-panel', 'compact-panel-usd']) {
+        for (const key of ['pinned-target', 'show-apr-in-panel', 'compact-panel-usd', 'privacy-mode']) {
             this._settingsIds.push(
                 this._settings.connect(`changed::${key}`, onDisplayChange)
             );
@@ -302,10 +302,25 @@ export default class PactPoolsExtension extends Extension {
 
         const wallets = this._getWallets();
         const actorBox = this._titleLabel.get_parent();
+        const privacyMode = this._settings.get_boolean('privacy-mode');
+
+        if (privacyMode) {
+            this._titleLabel.set_text('pact.fi');
+            this._valueLabel.set_text('');
+            this._valueLabel.hide();
+            this._aprLabel.set_text('');
+            this._aprLabel.hide();
+            if (this._stale)
+                actorBox?.add_style_class_name('pact-stale');
+            else
+                actorBox?.remove_style_class_name('pact-stale');
+            return;
+        }
 
         if (wallets.length === 0) {
             this._titleLabel.set_text('Pact:');
             this._valueLabel.set_text('Set wallet');
+            this._valueLabel.show();
             this._aprLabel.set_text('');
             this._aprLabel.hide();
             actorBox?.remove_style_class_name('pact-stale');
@@ -315,6 +330,7 @@ export default class PactPoolsExtension extends Extension {
         if (!this._portfolio) {
             this._titleLabel.set_text('Pact');
             this._valueLabel.set_text(this._lastError ? 'Error' : '…');
+            this._valueLabel.show();
             this._aprLabel.set_text('');
             this._aprLabel.hide();
             if (this._stale)
@@ -327,10 +343,20 @@ export default class PactPoolsExtension extends Extension {
         const pinnedTarget = this._settings.get_string('pinned-target');
         const compactUsd = this._settings.get_boolean('compact-panel-usd');
         const showApr = this._settings.get_boolean('show-apr-in-panel');
-        const panel = resolvePanelDisplay(this._portfolio, pinnedTarget, {compactUsd, showApr});
+        const panel = resolvePanelDisplay(this._portfolio, pinnedTarget, {
+            compactUsd,
+            showApr,
+            privacyMode,
+        });
 
         this._titleLabel.set_text(panel.title);
-        this._valueLabel.set_text(panel.valueText);
+        if (panel.valueText) {
+            this._valueLabel.set_text(panel.valueText);
+            this._valueLabel.show();
+        } else {
+            this._valueLabel.set_text('');
+            this._valueLabel.hide();
+        }
         if (panel.aprText) {
             this._aprLabel.set_text(panel.aprText);
             this._aprLabel.show();
@@ -424,6 +450,15 @@ export default class PactPoolsExtension extends Extension {
             statusItem.label.add_style_class_name('pact-status-label');
             menu.addMenuItem(statusItem);
         }
+
+        const privacySwitch = new PopupMenu.PopupSwitchMenuItem(
+            'Hide amounts in top bar',
+            this._settings.get_boolean('privacy-mode')
+        );
+        privacySwitch.connect('toggled', (_item, state) => {
+            this._settings?.set_boolean('privacy-mode', state);
+        });
+        menu.addMenuItem(privacySwitch);
 
         menu.addAction('Refresh now', () => this._refresh('manual'));
         menu.addAction('Preferences', () => this.openPreferences());

@@ -108,6 +108,17 @@ test('computePortfolio sums wallet LP + farm staked LP across multiple wallets',
     assert.equal(fallbackTotal.title, 'Pact');
     assert.equal(fallbackTotal.valueText, '$4,000.00');
     assert.equal(fallbackTotal.aprText, '17.5%');
+
+    // Privacy mode hides values & APR, showing only pact.fi while preserving the resolved pin
+    const privatePanel = resolvePanelDisplay(portfolio, '3662410374', {
+        compactUsd: false,
+        showApr: true,
+        privacyMode: true,
+    });
+    assert.equal(privatePanel.resolvedTarget, '3662410374');
+    assert.equal(privatePanel.title, 'pact.fi');
+    assert.equal(privatePanel.valueText, '');
+    assert.equal(privatePanel.aprText, '');
 });
 
 test('formatters produce clean readable numbers', () => {

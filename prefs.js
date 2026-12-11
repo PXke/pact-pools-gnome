@@ -149,6 +149,13 @@ export default class PactPoolsPreferences extends ExtensionPreferences {
         settings.bind('compact-panel-usd', compactRow, 'active', Gio.SettingsBindFlags.DEFAULT);
         displayGroup.add(compactRow);
 
+        const privacyRow = new Adw.SwitchRow({
+            title: 'Privacy mode (show only pact.fi)',
+            subtitle: 'Hide all balances and APR in the top bar until you click the menu',
+        });
+        settings.bind('privacy-mode', privacyRow, 'active', Gio.SettingsBindFlags.DEFAULT);
+        displayGroup.add(privacyRow);
+
         const resetPinRow = new Adw.ActionRow({
             title: 'Top-bar pinned target',
             subtitle: `Current: ${settings.get_string('pinned-target')}`,

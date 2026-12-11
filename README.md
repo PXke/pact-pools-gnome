@@ -6,6 +6,7 @@ A lightweight, read-only GNOME Shell top-bar extension (GNOME 48–50) for track
 
 - **Top-bar live tracker:** Displays your total Pact.fi LP portfolio USD value and weighted APR in the GNOME panel.
 - **Click-to-pin any pool:** Open the dropdown and click **Total Portfolio** or **any individual pool** to pin that metric to the top bar (saved across restarts).
+- **Privacy mode (one-click toggle):** Flip **Hide amounts in top bar** in the dropdown (or Preferences) to display only `pact.fi` in the panel — your balances stay hidden until you click it.
 - **Full pool composition:** See your exact Token A + Token B amounts, USD value, pool share %, pool TVL, protocol/fee tier (constant-product, stableswap, weighted), and current APR.
 - **Includes farm-staked LP:** Automatically reads Pact farm local state (`Staked`) from algod so LP tokens staked in Pact farms are counted alongside wallet LP tokens.
 - **Multi-wallet support:** Track one or multiple public Algorand addresses in Preferences.
