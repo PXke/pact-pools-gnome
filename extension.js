@@ -15,7 +15,10 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {
     addressToPublicKey,
+    assetIdsToPrice,
     base64ToBytes,
+    clmmLiquidityBoxName,
+    clmmSharesBoxName,
     computePortfolio,
     decodeClmmPosition,
     decodeGlobalState,
@@ -33,6 +36,9 @@ const USER_AGENT = 'gnome-pact-pools/1.0';
 const PACT_PAGE_LIMIT = 500;
 const PACT_MAX_PAGES = 50;
 const CLMM_PROTOCOL = 'concentrated_liquidity';
+const ASSET_PRICE_BATCH = 200;
+// Order of the portfolio sections in the dropdown.
+const POSITION_KINDS = ['liquidity', 'farm', 'wallet'];
 
 function timeNow() {
     return GLib.DateTime.new_now_local().format('%H:%M');
@@ -260,6 +266,30 @@ export default class PactPoolsExtension extends Extension {
         return items;
     }
 
+    // Looks up asset prices in batches. A failed batch is logged and its assets stay unpriced; failed reports it.
+    async _fetchAssetRows(pactBase, assetIds, cancellable) {
+        const rows = [];
+        let failed = false;
+        for (let i = 0; i < assetIds.length; i += ASSET_PRICE_BATCH) {
+            const ids = assetIds.slice(i, i + ASSET_PRICE_BATCH);
+            try {
+                const body = await this._fetchJson(
+                    `${pactBase}/assets?chain=algorand-mainnet&ids=${ids.join(',')}`,
+                    cancellable
+                );
+                if (!Array.isArray(body?.data))
+                    throw new Error('unexpected assets response');
+                rows.push(...body.data);
+            } catch (err) {
+                if (cancellable.is_cancelled())
+                    throw err;
+                failed = true;
+                console.warn(`[pact-pools] price batch of ${ids.length} assets failed: ${err?.message || err}`);
+            }
+        }
+        return {rows, failed};
+    }
+
     async _fetchClmmPositions(pools, wallets, algodBase, cancellable) {
         const publicKeys = wallets.map(addr => addressToPublicKey(addr));
         const clmmPoolIds = pools
@@ -269,6 +299,15 @@ export default class PactPoolsExtension extends Extension {
             clmmPoolIds.map(poolId => this._fetchClmmPool(poolId, publicKeys, algodBase, cancellable))
         );
         return perPool.flat();
+    }
+
+    // Reads one app box by its base64 name and returns its value bytes.
+    async _fetchBoxBytes(algodBase, appId, nameB64, cancellable) {
+        const box = await this._fetchJson(
+            `${algodBase}/v2/applications/${appId}/box?name=${encodeURIComponent(`b64:${nameB64}`)}`,
+            cancellable
+        );
+        return base64ToBytes(box.value);
     }
 
     // Returns one decoded position per wallet that has boxes in this pool. A failing pool is logged and skipped.
@@ -281,23 +320,36 @@ export default class PactPoolsExtension extends Extension {
 
             const app = await this._fetchJson(`${algodBase}/v2/applications/${poolId}`, cancellable);
             const globalState = decodeGlobalState(app.params['global-state']);
-            const boxes = await Promise.all(matches.map(async match => {
-                const box = await this._fetchJson(
-                    `${algodBase}/v2/applications/${poolId}/box?name=${encodeURIComponent(`b64:${match.name}`)}`,
-                    cancellable
-                );
-                return {walletIndex: match.walletIndex, group: match.group, value: base64ToBytes(box.value)};
-            }));
+            // Pool-wide liquidity and shares per tick group, fetched once for each group the wallets use.
+            const groups = [...new Set(matches.map(match => match.group))];
+            const [groupBoxes, userBoxes] = await Promise.all([
+                Promise.all(groups.map(async group => {
+                    const [tickLiquidity, tickShares] = await Promise.all([
+                        this._fetchBoxBytes(algodBase, poolId, clmmLiquidityBoxName(group), cancellable),
+                        this._fetchBoxBytes(algodBase, poolId, clmmSharesBoxName(group), cancellable),
+                    ]);
+                    return [group, {tickLiquidity, tickShares}];
+                })).then(entries => new Map(entries)),
+                Promise.all(matches.map(async match => ({
+                    walletIndex: match.walletIndex,
+                    group: match.group,
+                    userShares: await this._fetchBoxBytes(algodBase, poolId, match.name, cancellable),
+                }))),
+            ]);
 
             const byWallet = new Map();
-            for (const box of boxes) {
+            for (const box of userBoxes) {
                 if (!byWallet.has(box.walletIndex))
                     byWallet.set(box.walletIndex, []);
-                byWallet.get(box.walletIndex).push({group: box.group, value: box.value});
+                byWallet.get(box.walletIndex).push({
+                    group: box.group,
+                    userShares: box.userShares,
+                    ...groupBoxes.get(box.group),
+                });
             }
             const positions = [];
-            for (const userBoxes of byWallet.values()) {
-                const decoded = decodeClmmPosition({globalState, userBoxes});
+            for (const walletGroups of byWallet.values()) {
+                const decoded = decodeClmmPosition({globalState, groups: walletGroups});
                 if (decoded)
                     positions.push({poolId, ...decoded});
             }
@@ -332,17 +384,32 @@ export default class PactPoolsExtension extends Extension {
 
         const poolsUrl = `${pactBase}/pools?chain=algorand-mainnet&sort=tvl&limit=${PACT_PAGE_LIMIT}`;
         const farmsUrl = `${pactBase}/farms?chain=algorand-mainnet&limit=${PACT_PAGE_LIMIT}`;
+        const factoryFarmsUrl = `${pactBase}/factory-farms?chain=algorand-mainnet`;
+
+        // An optional list that fails is logged and replaced by an empty list; the total is then partial.
+        let partial = false;
+        const optional = (label, request) => request.catch(err => {
+            partial = true;
+            console.warn(`[pact-pools] ${label} unavailable: ${err?.message || err}`);
+            return [];
+        });
 
         try {
-            const [pools, farms, ...accounts] = await Promise.all([
+            const [pools, farms, factoryFarms, ...accounts] = await Promise.all([
                 this._fetchAllPages(poolsUrl, cancellable),
-                this._fetchAllPages(farmsUrl, cancellable).catch(err => {
-                    console.warn(`[pact-pools] farms unavailable: ${err?.message || err}`);
-                    return [];
-                }),
+                optional('farms', this._fetchAllPages(farmsUrl, cancellable)),
+                optional('factory farms', this._fetchAllPages(factoryFarmsUrl, cancellable)),
                 ...wallets.map(addr => this._fetchJson(`${algodBase}/v2/accounts/${addr}`, cancellable)),
             ]);
 
+            if (cancellable.is_cancelled() || !this._settings)
+                return;
+
+            const priceLookup = await this._fetchAssetRows(
+                pactBase,
+                assetIdsToPrice({accounts, pools, factoryFarms}),
+                cancellable
+            );
             if (cancellable.is_cancelled() || !this._settings)
                 return;
 
@@ -350,7 +417,15 @@ export default class PactPoolsExtension extends Extension {
             if (cancellable.is_cancelled() || !this._settings)
                 return;
 
-            this._portfolio = computePortfolio({accounts, pools, farms, clmmPositions});
+            this._portfolio = computePortfolio({
+                accounts,
+                pools,
+                farms,
+                factoryFarms,
+                assetRows: priceLookup.rows,
+                clmmPositions,
+                partial: partial || priceLookup.failed,
+            });
             this._lastUpdatedAt = GLib.get_monotonic_time() / 1_000_000;
             this._lastUpdatedLabel = timeNow();
             this._lastError = '';
@@ -488,10 +563,10 @@ export default class PactPoolsExtension extends Extension {
             menu.addMenuItem(loading);
         } else {
             // Hint header
-            const hint = new PopupMenu.PopupMenuItem(
-                'Click any row to pin it in the top bar',
-                {reactive: false}
-            );
+            const hintText = this._portfolio.partial
+                ? 'Click any row to pin it in the top bar · partial total'
+                : 'Click any row to pin it in the top bar';
+            const hint = new PopupMenu.PopupMenuItem(hintText, {reactive: false});
             hint.label.add_style_class_name('pact-menu-section-hint');
             menu.addMenuItem(hint);
 
@@ -501,14 +576,29 @@ export default class PactPoolsExtension extends Extension {
 
             if (this._portfolio.positions.length === 0) {
                 const none = new PopupMenu.PopupMenuItem(
-                    'No Pact.fi LP positions found for configured wallet(s).',
+                    'No Pact.fi positions found for configured wallet(s).',
                     {reactive: false}
                 );
                 none.label.add_style_class_name('pact-empty-label');
                 menu.addMenuItem(none);
             } else {
-                for (const pos of this._portfolio.positions)
-                    menu.addMenuItem(this._buildPoolRow(pos, resolved === pos.poolId));
+                const sections = POSITION_KINDS
+                    .map(kind => this._portfolio.positions.filter(pos => pos.kind === kind))
+                    .filter(rows => rows.length > 0);
+                sections.forEach((rows, index) => {
+                    if (index > 0)
+                        menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+                    for (const pos of rows)
+                        menu.addMenuItem(this._buildPoolRow(pos, resolved === pos.poolId));
+                });
+            }
+            if (this._portfolio.smallWalletUsd > 0) {
+                const small = new PopupMenu.PopupMenuItem(
+                    `Smaller wallet holdings · ${formatUsd(this._portfolio.smallWalletUsd)}`,
+                    {reactive: false}
+                );
+                small.label.add_style_class_name('pact-status-label');
+                menu.addMenuItem(small);
             }
         }
 
@@ -586,14 +676,28 @@ export default class PactPoolsExtension extends Extension {
             : `${this._portfolio.poolCount} active pool${this._portfolio.poolCount === 1 ? '' : 's'}`;
         vbox.add_child(new St.Label({text: subText, style_class: 'pact-pool-sub'}));
 
+        const totals = this._portfolio.totals;
+        vbox.add_child(new St.Label({
+            text: `Wallet ${formatUsd(totals.wallet)} · Liquidity ${formatUsd(totals.liquidity)} · Farms ${formatUsd(totals.farms)}`,
+            style_class: 'pact-pool-sub',
+        }));
+        if (this._portfolio.unpricedCount > 0) {
+            vbox.add_child(new St.Label({
+                text: `${this._portfolio.unpricedCount} holdings unpriced`,
+                style_class: 'pact-pool-sub',
+            }));
+        }
+
         row.add_child(vbox);
         item.add_child(row);
         item.connect('activate', () => this._setPinnedTarget('total'));
         return item;
     }
 
+    // Liquidity and farm rows pin their pool or farm; wallet rows are informational only.
     _buildPoolRow(pos, isPinned) {
-        const item = new PopupMenu.PopupBaseMenuItem({activate: true});
+        const pinnable = pos.kind !== 'wallet';
+        const item = new PopupMenu.PopupBaseMenuItem({activate: pinnable});
         const row = new St.BoxLayout({
             style_class: 'pact-row-box',
             x_expand: true,
@@ -644,53 +748,60 @@ export default class PactPoolsExtension extends Extension {
         vbox.add_child(header);
 
         // Composition line: exact Token A + Token B amounts
-        const compText =
-            `${formatTokenAmount(pos.amountA)} ${pos.symbolA}  +  ` +
-            `${formatTokenAmount(pos.amountB)} ${pos.symbolB}`;
+        // Pair composition for liquidity rows; a single token amount for farm stakes and wallet holdings.
+        const compText = pos.kind === 'liquidity'
+            ? `${formatTokenAmount(pos.amountA)} ${pos.symbolA}  +  ` +
+              `${formatTokenAmount(pos.amountB)} ${pos.symbolB}`
+            : `${formatTokenAmount(pos.amountA)} ${pos.symbolA}`;
         vbox.add_child(new St.Label({
             text: compText,
             style_class: 'pact-pool-comp',
         }));
 
-        // Pool share / TVL / staked metadata line
-        const sharePct = (pos.share * 100) >= 0.01
-            ? `${(pos.share * 100).toFixed(2)}% of pool`
-            : `${(pos.share * 100).toFixed(4)}% of pool`;
-        const subParts = [sharePct, `TVL ${formatUsd(pos.tvlUsd, {compact: true})}`];
-        if (pos.inRange !== undefined)
-            subParts.push(pos.inRange ? 'in range' : 'out of range');
-        if (pos.hasStakedLp)
-            subParts.push(pos.stakedFraction >= 0.999 ? 'staked in farm' : 'incl. farm stake');
-        vbox.add_child(new St.Label({
-            text: subParts.join(' · '),
-            style_class: 'pact-pool-sub',
-        }));
+        // Pool share / TVL / staked metadata line (liquidity only)
+        if (pos.kind === 'liquidity') {
+            const sharePct = (pos.share * 100) >= 0.01
+                ? `${(pos.share * 100).toFixed(2)}% of pool`
+                : `${(pos.share * 100).toFixed(4)}% of pool`;
+            const subParts = [sharePct, `TVL ${formatUsd(pos.tvlUsd, {compact: true})}`];
+            if (pos.inRange !== undefined)
+                subParts.push(pos.inRange ? 'in range' : 'out of range');
+            if (pos.hasStakedLp)
+                subParts.push(pos.stakedFraction >= 0.999 ? 'staked in farm' : 'incl. farm stake');
+            vbox.add_child(new St.Label({
+                text: subParts.join(' · '),
+                style_class: 'pact-pool-sub',
+            }));
+        }
 
         row.add_child(vbox);
 
-        // External link button to open pool on app.pact.fi without changing the pinned pool
-        const openBtn = new St.Button({
-            style_class: 'pact-open-btn',
-            can_focus: true,
-            y_align: Clutter.ActorAlign.CENTER,
-            child: new St.Icon({
-                icon_name: 'adw-external-link-symbolic',
-                fallback_icon_name: 'external-link-symbolic',
-                icon_size: 14,
-            }),
-        });
-        openBtn.connect('clicked', () => {
-            try {
-                Gio.AppInfo.launch_default_for_uri(pos.url, null);
-            } catch (e) {
-                console.warn(`[pact-pools] failed to open ${pos.url}: ${e.message}`);
-            }
-            this._button?.menu.close();
-        });
-        row.add_child(openBtn);
+        if (pos.url) {
+            // External link button to open the pool or farm on app.pact.fi without changing the pinned target
+            const openBtn = new St.Button({
+                style_class: 'pact-open-btn',
+                can_focus: true,
+                y_align: Clutter.ActorAlign.CENTER,
+                child: new St.Icon({
+                    icon_name: 'adw-external-link-symbolic',
+                    fallback_icon_name: 'external-link-symbolic',
+                    icon_size: 14,
+                }),
+            });
+            openBtn.connect('clicked', () => {
+                try {
+                    Gio.AppInfo.launch_default_for_uri(pos.url, null);
+                } catch (e) {
+                    console.warn(`[pact-pools] failed to open ${pos.url}: ${e.message}`);
+                }
+                this._button?.menu.close();
+            });
+            row.add_child(openBtn);
+        }
 
         item.add_child(row);
-        item.connect('activate', () => this._setPinnedTarget(pos.poolId));
+        if (pinnable)
+            item.connect('activate', () => this._setPinnedTarget(pos.poolId));
         return item;
     }
 }

@@ -3,7 +3,11 @@ import test from 'node:test';
 
 import {
     addressToPublicKey,
+    assetIdsToPrice,
     base64ToBytes,
+    bytesToBase64,
+    clmmLiquidityBoxName,
+    clmmSharesBoxName,
     computePortfolio,
     decodeClmmPosition,
     formatTokenAmount,
@@ -163,14 +167,27 @@ test('addressToPublicKey decodes the 32-byte key from a base32 address', () => {
     assert.deepEqual(Array.from(base64ToBytes('SGVsbG8=')), [72, 101, 108, 108, 111]);
 });
 
+// Pool and wallet boxes for one tick group where the wallet's effective liquidity per slot is `effective`.
+// The wallet owns half the pool's shares and the pool's liquidity is twice its total shares, so
+// userShares * tickLiquidity / tickShares = (T / 2) * (2T) / T = T for each slot (T = tickShares).
+function clmmGroup(group, effective) {
+    const slots = (scale) => effective.map(([slot, value]) => [slot, value * scale]);
+    return {
+        group,
+        userShares: clmmBox(effective.map(([slot, value]) => [slot, value / 2])),
+        tickShares: clmmBox(slots(1)),
+        tickLiquidity: clmmBox(slots(2)),
+    };
+}
+
 test('decodeClmmPosition sums in-range ticks in both domains and reports range', () => {
     // Group 0 holds ticks 5 (slot 5, 6400) and 7 (slot 7, 2560), non-flipped.
     // Group FLIP holds tick FLIP+1 (slot 1, 400), flipped.
-    const userBoxes = [
-        {group: 0, value: clmmBox([[5, 6400], [7, 2560]])},
-        {group: FLIP, value: clmmBox([[1, 400]])},
+    const groups = [
+        clmmGroup(0, [[5, 6400], [7, 2560]]),
+        clmmGroup(FLIP, [[1, 400]]),
     ];
-    const pos = decodeClmmPosition({globalState: CLMM_STATE, userBoxes});
+    const pos = decodeClmmPosition({globalState: CLMM_STATE, groups});
     assert.equal(pos.amountARaw, 110);
     assert.equal(pos.amountBRaw, 100);
     assert.equal(pos.priceRaw, 1);
@@ -178,11 +195,42 @@ test('decodeClmmPosition sums in-range ticks in both domains and reports range',
     assert.equal(pos.tickLow, 5);
     assert.equal(pos.tickHigh, FLIP + 1);
 
-    const above = decodeClmmPosition({globalState: CLMM_STATE, userBoxes: [{group: 0, value: clmmBox([[7, 2560]])}]});
+    const above = decodeClmmPosition({globalState: CLMM_STATE, groups: [clmmGroup(0, [[7, 2560]])]});
     assert.equal(above.amountARaw, 10);
     assert.equal(above.inRange, false);
 
-    assert.equal(decodeClmmPosition({globalState: CLMM_STATE, userBoxes: [{group: 0, value: clmmBox([])}]}), null);
+    assert.equal(decodeClmmPosition({globalState: CLMM_STATE, groups: [clmmGroup(0, [])]}), null);
+});
+
+test('decodeClmmPosition values shares by tick liquidity over total shares, fees included', () => {
+    // Wallet holds all 6400 shares of slot 5; the tick's liquidity has grown to 7000 with fees.
+    // Effective liquidity is then 6400 * 7000 / 6400 = 7000. At tick 5 (range ratio 2) that is 7000 / 64 of token A.
+    const group = {
+        group: 0,
+        userShares: clmmBox([[5, 6400]]),
+        tickShares: clmmBox([[5, 6400]]),
+        tickLiquidity: clmmBox([[5, 7000]]),
+    };
+    const pos = decodeClmmPosition({globalState: CLMM_STATE, groups: [group]});
+    assert.equal(pos.amountARaw, 7000 / 64);
+    assert.equal(pos.amountBRaw, 0);
+
+    assert.throws(
+        () => decodeClmmPosition({
+            globalState: CLMM_STATE,
+            groups: [{group: 0, userShares: clmmBox([[5, 1]]), tickShares: clmmBox([]), tickLiquidity: clmmBox([])}],
+        }),
+        /user shares but no total shares/
+    );
+});
+
+test('CLMM pool box names are big-endian group keys with the "l" shares prefix', () => {
+    assert.equal(clmmLiquidityBoxName(0), 'AAAAAAAAAAA=');
+    assert.equal(clmmSharesBoxName(0), 'bAAAAAAAAAAA');
+    const shares = base64ToBytes(clmmSharesBoxName(FLIP));
+    assert.deepEqual(Array.from(shares), [0x6c, 0, 0, 0, 0, 0, 0x0f, 0x42, 0x40]);
+    assert.equal(bytesToBase64(base64ToBytes('SGVsbG8=')), 'SGVsbG8=');
+    assert.equal(bytesToBase64(Uint8Array.from([1, 2])), 'AQI=');
 });
 
 test('computePortfolio values a CLMM position as share of pool TVL and skips APR out of range', () => {
@@ -198,11 +246,11 @@ test('computePortfolio values a CLMM position as share of pool TVL and skips APR
         aprFraction: 0.2,
         volume24hUsd: 100,
     };
-    const userBoxes = [
-        {group: 0, value: clmmBox([[5, 6400], [7, 2560]])},
-        {group: FLIP, value: clmmBox([[1, 400]])},
+    const groups = [
+        clmmGroup(0, [[5, 6400], [7, 2560]]),
+        clmmGroup(FLIP, [[1, 400]]),
     ];
-    const inRange = decodeClmmPosition({globalState: CLMM_STATE, userBoxes});
+    const inRange = decodeClmmPosition({globalState: CLMM_STATE, groups});
     const portfolio = computePortfolio({
         accounts: [],
         pools: [pool],
@@ -217,9 +265,125 @@ test('computePortfolio values a CLMM position as share of pool TVL and skips APR
     assert.equal(position.aprFraction, 0.2);
     assert.equal(position.hasStakedLp, false);
 
-    const outOfRange = decodeClmmPosition({globalState: CLMM_STATE, userBoxes: [{group: 0, value: clmmBox([[7, 2560]])}]});
+    const outOfRange = decodeClmmPosition({globalState: CLMM_STATE, groups: [clmmGroup(0, [[7, 2560]])]});
     const idle = computePortfolio({accounts: [], pools: [pool], clmmPositions: [{poolId: '42', ...outOfRange}]});
     assert.equal(idle.positions[0].inRange, false);
     assert.equal(idle.positions[0].aprFraction, 0);
     assert.equal(idle.weightedApr, 0);
+});
+
+// Pool with LP token 700: 2 LP supply worth 1000 USD, so one LP token is worth 500 USD.
+const LP_POOL = {
+    poolId: '500',
+    protocol: 'constant_product',
+    feeBps: 30,
+    tokenA: {assetId: '0', symbol: 'ALGO', decimals: 6},
+    tokenB: {assetId: '31566704', symbol: 'USDC', decimals: 6},
+    lpToken: {assetId: '700', symbol: 'LP', decimals: 6},
+    reserveA: '0',
+    reserveB: '0',
+    totalLpSupply: '2000000',
+    tvlUsd: 1000,
+    aprFraction: 0.05,
+};
+const FACTORY_FARMS = [
+    {farmId: '801', name: 'ALGO / USDC', aprFraction: 0.3, inputs: [{assetId: '700', symbol: 'LP', decimals: 6}]},
+    {farmId: '802', name: 'TOK farm', aprFraction: 0.1, inputs: [{assetId: '900', symbol: 'TOK', decimals: 6}]},
+];
+
+function factoryStake(appId, uint) {
+    return {id: appId, 'key-value': [{key: 'c3Rha2Vk', value: {type: 2, uint}}]};
+}
+
+test('factory farm stakes are valued by LP token price or by token price and summed across wallets', () => {
+    const accounts = [
+        {amount: 0, assets: [], 'apps-local-state': [factoryStake(801, 1000000), factoryStake(802, 4000000)]},
+        {amount: 0, assets: [], 'apps-local-state': [factoryStake(801, 1000000)]},
+    ];
+    const portfolio = computePortfolio({
+        accounts,
+        pools: [LP_POOL],
+        factoryFarms: FACTORY_FARMS,
+        assetRows: [{assetId: '900', decimals: 6, symbol: 'TOK', usdPrice: 2.5}],
+    });
+    const lpFarm = portfolio.positions.find(p => p.poolId === '801');
+    const tokFarm = portfolio.positions.find(p => p.poolId === '802');
+    assert.equal(lpFarm.kind, 'farm');
+    assert.equal(lpFarm.usdValue, 1000); // 2 LP across both wallets at 500 USD each
+    assert.equal(lpFarm.amountA, 2);
+    assert.equal(lpFarm.aprFraction, 0.3);
+    assert.equal(lpFarm.url, 'https://app.pact.fi/farm/801');
+    assert.equal(tokFarm.usdValue, 10); // 4 TOK at 2.5 USD
+    assert.equal(portfolio.totals.farms, 1010);
+    assert.equal(portfolio.poolCount, 0);
+});
+
+test('factory farm rows with no price are counted as unpriced, not valued at zero', () => {
+    const portfolio = computePortfolio({
+        accounts: [{amount: 0, assets: [], 'apps-local-state': [factoryStake(802, 4000000)]}],
+        pools: [],
+        factoryFarms: [FACTORY_FARMS[1]],
+        assetRows: [],
+    });
+    assert.equal(portfolio.positions.length, 0);
+    assert.equal(portfolio.unpricedCount, 1);
+    assert.equal(portfolio.totals.farms, 0);
+});
+
+test('wallet holdings exclude pool LP tokens and unpriced assets, fold dust, and count unpriced ones', () => {
+    const accounts = [{
+        amount: 2000000, // 2 ALGO at 0.5 USD
+        assets: [
+            {'asset-id': 700, amount: 1000000}, // pool LP token, counted under liquidity instead
+            {'asset-id': 900, amount: 1500000}, // TOK, 1.5 at 2 USD
+            {'asset-id': 555, amount: 3}, // no price row
+            {'asset-id': 666, amount: 400000}, // DUST, 0.4 at 1.25 USD = 0.5 USD, folded
+        ],
+        'apps-local-state': [],
+    }];
+    const assetRows = [
+        {assetId: '0', decimals: 6, symbol: 'ALGO', usdPrice: 0.5},
+        {assetId: '900', decimals: 6, symbol: 'TOK', usdPrice: 2},
+        {assetId: '666', decimals: 6, symbol: 'DUST', usdPrice: 1.25},
+    ];
+    assert.deepEqual(
+        assetIdsToPrice({accounts, pools: [LP_POOL], factoryFarms: FACTORY_FARMS}).sort(),
+        ['0', '555', '666', '900']
+    );
+
+    const portfolio = computePortfolio({accounts, pools: [LP_POOL], factoryFarms: [], assetRows});
+    const wallet = portfolio.positions.filter(p => p.kind === 'wallet');
+    assert.deepEqual(wallet.map(p => p.pairLabel), ['TOK', 'ALGO']); // sorted by USD value
+    assert.equal(wallet[0].usdValue, 3);
+    assert.equal(wallet[1].usdValue, 1);
+    assert.equal(portfolio.smallWalletUsd, 0.5);
+    assert.equal(portfolio.unpricedCount, 1);
+    assert.equal(portfolio.totals.wallet, 4.5);
+    assert.equal(portfolio.totals.liquidity, 500); // the LP token is valued once, as liquidity
+    assert.equal(portfolio.totalUsd, 504.5);
+    assert.equal(portfolio.poolCount, 1);
+    assert.ok(Math.abs(portfolio.weightedApr - 0.05) < 1e-9);
+});
+
+test('totals add wallet, liquidity and farm values and APR weights only earning positions', () => {
+    const accounts = [{
+        amount: 1000000, // 1 ALGO at 0.5 USD, folded as dust
+        assets: [{'asset-id': 700, amount: 1000000}], // half of the pool's LP supply
+        'apps-local-state': [factoryStake(801, 1000000)], // 1 LP staked in a factory farm
+    }];
+    const portfolio = computePortfolio({
+        accounts,
+        pools: [LP_POOL],
+        factoryFarms: [FACTORY_FARMS[0]],
+        assetRows: [{assetId: '0', decimals: 6, symbol: 'ALGO', usdPrice: 0.5}],
+        partial: true,
+    });
+    assert.equal(portfolio.totals.liquidity, 500);
+    assert.equal(portfolio.totals.farms, 500);
+    assert.equal(portfolio.totals.wallet, 0.5);
+    assert.equal(portfolio.totals.all, 1000.5);
+    assert.equal(portfolio.totalUsd, portfolio.totals.all);
+    assert.ok(Math.abs(portfolio.weightedApr - 0.175) < 1e-9);
+    assert.equal(portfolio.poolCount, 1);
+    assert.equal(portfolio.partial, true);
 });
