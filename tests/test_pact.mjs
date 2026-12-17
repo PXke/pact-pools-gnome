@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
+    addressToPublicKey,
+    base64ToBytes,
     computePortfolio,
+    decodeClmmPosition,
     formatTokenAmount,
     formatUsd,
     parseWalletAddresses,
@@ -128,4 +131,95 @@ test('formatters produce clean readable numbers', () => {
     assert.equal(formatTokenAmount(12450.7), '12,451');
     assert.equal(formatTokenAmount(924.85), '924.85');
     assert.equal(formatTokenAmount(0.00425), '0.00425');
+});
+
+const Q64 = 2 ** 64;
+const FLIP = 1_000_000;
+
+// Pool state with current_tick 5, non-flipped domain, price 1, range ratio r = 2.
+const CLMM_STATE = {
+    current_tick: 5,
+    d: 0,
+    current_price: Q64,
+    low_price: 2 * Q64,
+    high_price: Q64,
+};
+
+function clmmBox(slots) {
+    const value = new Uint8Array(1000);
+    for (const [index, liquidity] of slots) {
+        let rest = liquidity;
+        for (let byte = 9; byte >= 0; byte--) {
+            value[index * 10 + byte] = rest % 256;
+            rest = Math.floor(rest / 256);
+        }
+    }
+    return value;
+}
+
+test('addressToPublicKey decodes the 32-byte key from a base32 address', () => {
+    assert.deepEqual(addressToPublicKey(VALID_ADDR_1), new Uint8Array(32));
+    assert.equal(addressToPublicKey(VALID_ADDR_1).length, 32);
+    assert.deepEqual(Array.from(base64ToBytes('SGVsbG8=')), [72, 101, 108, 108, 111]);
+});
+
+test('decodeClmmPosition sums in-range ticks in both domains and reports range', () => {
+    // Group 0 holds ticks 5 (slot 5, 6400) and 7 (slot 7, 2560), non-flipped.
+    // Group FLIP holds tick FLIP+1 (slot 1, 400), flipped.
+    const userBoxes = [
+        {group: 0, value: clmmBox([[5, 6400], [7, 2560]])},
+        {group: FLIP, value: clmmBox([[1, 400]])},
+    ];
+    const pos = decodeClmmPosition({globalState: CLMM_STATE, userBoxes});
+    assert.equal(pos.amountARaw, 110);
+    assert.equal(pos.amountBRaw, 100);
+    assert.equal(pos.priceRaw, 1);
+    assert.equal(pos.inRange, true);
+    assert.equal(pos.tickLow, 5);
+    assert.equal(pos.tickHigh, FLIP + 1);
+
+    const above = decodeClmmPosition({globalState: CLMM_STATE, userBoxes: [{group: 0, value: clmmBox([[7, 2560]])}]});
+    assert.equal(above.amountARaw, 10);
+    assert.equal(above.inRange, false);
+
+    assert.equal(decodeClmmPosition({globalState: CLMM_STATE, userBoxes: [{group: 0, value: clmmBox([])}]}), null);
+});
+
+test('computePortfolio values a CLMM position as share of pool TVL and skips APR out of range', () => {
+    const pool = {
+        poolId: '42',
+        protocol: 'concentrated_liquidity',
+        feeBps: 30,
+        tokenA: {assetId: '0', symbol: 'ALGO', decimals: 6},
+        tokenB: {assetId: '31566704', symbol: 'USDC', decimals: 6},
+        reserveA: '1100', // raw; with priceRaw 1 the pool holds 1100 + 1000 raw units of value
+        reserveB: '1000',
+        tvlUsd: 5000,
+        aprFraction: 0.2,
+        volume24hUsd: 100,
+    };
+    const userBoxes = [
+        {group: 0, value: clmmBox([[5, 6400], [7, 2560]])},
+        {group: FLIP, value: clmmBox([[1, 400]])},
+    ];
+    const inRange = decodeClmmPosition({globalState: CLMM_STATE, userBoxes});
+    const portfolio = computePortfolio({
+        accounts: [],
+        pools: [pool],
+        clmmPositions: [{poolId: '42', ...inRange}],
+    });
+    const [position] = portfolio.positions;
+    assert.equal(portfolio.poolCount, 1);
+    assert.equal(position.inRange, true);
+    assert.ok(Math.abs(position.share - 0.1) < 1e-12); // (110 + 100) / (1100 + 1000)
+    assert.ok(Math.abs(position.usdValue - 500) < 1e-9);
+    assert.ok(Math.abs(portfolio.totalUsd - 500) < 1e-9);
+    assert.equal(position.aprFraction, 0.2);
+    assert.equal(position.hasStakedLp, false);
+
+    const outOfRange = decodeClmmPosition({globalState: CLMM_STATE, userBoxes: [{group: 0, value: clmmBox([[7, 2560]])}]});
+    const idle = computePortfolio({accounts: [], pools: [pool], clmmPositions: [{poolId: '42', ...outOfRange}]});
+    assert.equal(idle.positions[0].inRange, false);
+    assert.equal(idle.positions[0].aprFraction, 0);
+    assert.equal(idle.weightedApr, 0);
 });

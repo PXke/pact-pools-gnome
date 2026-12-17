@@ -9,6 +9,7 @@ A lightweight, read-only GNOME Shell top-bar extension (GNOME 48–50) for track
 - **Privacy mode (one-click toggle):** Flip **Hide amounts in top bar** in the dropdown (or Preferences) to display only `pact.fi` in the panel — your balances stay hidden until you click it.
 - **Full pool composition:** See your exact Token A + Token B amounts, USD value, pool share %, pool TVL, protocol/fee tier (constant-product, stableswap, weighted), and current APR.
 - **Includes farm-staked LP:** Automatically reads Pact farm local state (`Staked`) from algod so LP tokens staked in Pact farms are counted alongside wallet LP tokens.
+- **Concentrated-liquidity (CLMM) positions:** Decodes your position boxes in Pact CLMM pools from algod and shows amounts, pool share and in/out-of-range status. Principal only: uncollected fees are not in the on-chain boxes, so they are not counted.
 - **Multi-wallet support:** Track one or multiple public Algorand addresses in Preferences.
 - **One-click pool link:** Click the external-link icon on any pool row to open it directly on `app.pact.fi`.
 - **100% read-only & private:** Uses only public Algorand addresses via `mainnet-api.algonode.cloud` (configurable to your own node) and `app.pact.fi/api/v1`. No private keys, no analytics, no subprocesses.

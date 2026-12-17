@@ -14,17 +14,25 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {
+    addressToPublicKey,
+    base64ToBytes,
     computePortfolio,
+    decodeClmmPosition,
+    decodeGlobalState,
     formatPct,
     formatTokenAmount,
     formatUsd,
     isValidAlgorandAddress,
+    matchUserBoxNames,
     resolvePanelDisplay,
 } from './lib/pact.js';
 
 const NETWORK_SETTLE_S = 5;
 const MENU_STALE_REFRESH_S = 60;
 const USER_AGENT = 'gnome-pact-pools/1.0';
+const PACT_PAGE_LIMIT = 500;
+const PACT_MAX_PAGES = 50;
+const CLMM_PROTOCOL = 'concentrated_liquidity';
 
 function timeNow() {
     return GLib.DateTime.new_now_local().format('%H:%M');
@@ -231,6 +239,77 @@ export default class PactPoolsExtension extends Extension {
         });
     }
 
+    // Follows meta.page.nextCursor until hasMore is false; returns the concatenated `data` arrays.
+    async _fetchAllPages(url, cancellable) {
+        const items = [];
+        let cursor = null;
+        for (let page = 1; page <= PACT_MAX_PAGES; page++) {
+            const pageUrl = cursor ? `${url}&cursor=${encodeURIComponent(cursor)}` : url;
+            const body = await this._fetchJson(pageUrl, cancellable);
+            if (!Array.isArray(body?.data))
+                throw new Error(`unexpected list response from ${pageUrl}`);
+            items.push(...body.data);
+            // /farms returns everything at once, without meta.page.
+            if (!body.meta?.page?.hasMore)
+                return items;
+            cursor = body.meta.page.nextCursor;
+            if (!cursor)
+                throw new Error(`hasMore without nextCursor from ${pageUrl}`);
+        }
+        console.warn(`[pact-pools] stopped after ${PACT_MAX_PAGES} pages of ${url}; list is truncated`);
+        return items;
+    }
+
+    async _fetchClmmPositions(pools, wallets, algodBase, cancellable) {
+        const publicKeys = wallets.map(addr => addressToPublicKey(addr));
+        const clmmPoolIds = pools
+            .filter(pool => pool?.protocol === CLMM_PROTOCOL)
+            .map(pool => String(pool.poolId));
+        const perPool = await Promise.all(
+            clmmPoolIds.map(poolId => this._fetchClmmPool(poolId, publicKeys, algodBase, cancellable))
+        );
+        return perPool.flat();
+    }
+
+    // Returns one decoded position per wallet that has boxes in this pool. A failing pool is logged and skipped.
+    async _fetchClmmPool(poolId, publicKeys, algodBase, cancellable) {
+        try {
+            const listing = await this._fetchJson(`${algodBase}/v2/applications/${poolId}/boxes`, cancellable);
+            const matches = matchUserBoxNames(listing.boxes.map(box => box.name), publicKeys);
+            if (matches.length === 0)
+                return [];
+
+            const app = await this._fetchJson(`${algodBase}/v2/applications/${poolId}`, cancellable);
+            const globalState = decodeGlobalState(app.params['global-state']);
+            const boxes = await Promise.all(matches.map(async match => {
+                const box = await this._fetchJson(
+                    `${algodBase}/v2/applications/${poolId}/box?name=${encodeURIComponent(`b64:${match.name}`)}`,
+                    cancellable
+                );
+                return {walletIndex: match.walletIndex, group: match.group, value: base64ToBytes(box.value)};
+            }));
+
+            const byWallet = new Map();
+            for (const box of boxes) {
+                if (!byWallet.has(box.walletIndex))
+                    byWallet.set(box.walletIndex, []);
+                byWallet.get(box.walletIndex).push({group: box.group, value: box.value});
+            }
+            const positions = [];
+            for (const userBoxes of byWallet.values()) {
+                const decoded = decodeClmmPosition({globalState, userBoxes});
+                if (decoded)
+                    positions.push({poolId, ...decoded});
+            }
+            return positions;
+        } catch (err) {
+            if (cancellable.is_cancelled())
+                return [];
+            console.warn(`[pact-pools] CLMM pool ${poolId} skipped: ${err?.message || err}`);
+            return [];
+        }
+    }
+
     async _refresh(reason) {
         if (!this._settings || !this._session)
             return;
@@ -251,22 +330,27 @@ export default class PactPoolsExtension extends Extension {
         const algodBase = (this._settings.get_string('algod-url') || 'https://mainnet-api.algonode.cloud')
             .replace(/\/+$/, '');
 
-        const poolsUrl = `${pactBase}/pools?chain=algorand-mainnet&sort=tvl&limit=500`;
-        const farmsUrl = `${pactBase}/farms?chain=algorand-mainnet&limit=500`;
+        const poolsUrl = `${pactBase}/pools?chain=algorand-mainnet&sort=tvl&limit=${PACT_PAGE_LIMIT}`;
+        const farmsUrl = `${pactBase}/farms?chain=algorand-mainnet&limit=${PACT_PAGE_LIMIT}`;
 
         try {
-            const [poolsBody, farmsBody, ...accounts] = await Promise.all([
-                this._fetchJson(poolsUrl, cancellable),
-                this._fetchJson(farmsUrl, cancellable).catch(() => ({data: []})),
+            const [pools, farms, ...accounts] = await Promise.all([
+                this._fetchAllPages(poolsUrl, cancellable),
+                this._fetchAllPages(farmsUrl, cancellable).catch(err => {
+                    console.warn(`[pact-pools] farms unavailable: ${err?.message || err}`);
+                    return [];
+                }),
                 ...wallets.map(addr => this._fetchJson(`${algodBase}/v2/accounts/${addr}`, cancellable)),
             ]);
 
             if (cancellable.is_cancelled() || !this._settings)
                 return;
 
-            const pools = Array.isArray(poolsBody?.data) ? poolsBody.data : [];
-            const farms = Array.isArray(farmsBody?.data) ? farmsBody.data : [];
-            this._portfolio = computePortfolio({accounts, pools, farms});
+            const clmmPositions = await this._fetchClmmPositions(pools, wallets, algodBase, cancellable);
+            if (cancellable.is_cancelled() || !this._settings)
+                return;
+
+            this._portfolio = computePortfolio({accounts, pools, farms, clmmPositions});
             this._lastUpdatedAt = GLib.get_monotonic_time() / 1_000_000;
             this._lastUpdatedLabel = timeNow();
             this._lastError = '';
@@ -573,6 +657,8 @@ export default class PactPoolsExtension extends Extension {
             ? `${(pos.share * 100).toFixed(2)}% of pool`
             : `${(pos.share * 100).toFixed(4)}% of pool`;
         const subParts = [sharePct, `TVL ${formatUsd(pos.tvlUsd, {compact: true})}`];
+        if (pos.inRange !== undefined)
+            subParts.push(pos.inRange ? 'in range' : 'out of range');
         if (pos.hasStakedLp)
             subParts.push(pos.stakedFraction >= 0.999 ? 'staked in farm' : 'incl. farm stake');
         vbox.add_child(new St.Label({
