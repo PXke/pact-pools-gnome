@@ -4,6 +4,8 @@ A GNOME Shell extension (GNOME 48 to 50) that shows the value of your [Pact.fi](
 
 Not affiliated with Pact.
 
+Project page, with a one-line install: <https://pxke.github.io/pact-pools-gnome/> (source in `docs/index.html`).
+
 ![The dropdown menu, with demo data](docs/screenshot.png)
 
 ## What it shows
