@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import test from 'node:test';
 
 import {
@@ -13,15 +14,17 @@ import {
     decodeGlobalState,
     formatTokenAmount,
     formatUsd,
+    isValidAlgorandAddress,
     matchUserBoxNames,
     parseWalletAddresses,
     redactUrl,
     resolvePanelDisplay,
+    sha512_256,
 } from '../lib/pact.js';
-import {CLMM_STATE, FLIP, clmmBox} from './helpers.mjs';
+import {CLMM_STATE, FLIP, algorandAddress, clmmBox} from './helpers.mjs';
 
-const VALID_ADDR_1 = 'A'.repeat(58);
-const VALID_ADDR_2 = 'B'.repeat(58);
+const VALID_ADDR_1 = algorandAddress(new Uint8Array(32));
+const VALID_ADDR_2 = algorandAddress(new Uint8Array(32).fill(7));
 
 test('parseWalletAddresses validates, deduplicates, and separates invalid entries', () => {
     const res = parseWalletAddresses(`
@@ -141,9 +144,29 @@ test('formatters produce clean readable numbers', () => {
     assert.equal(formatTokenAmount(0.00425), '0.00425');
 });
 
+test('sha512_256 matches the reference implementation', () => {
+    for (const length of [0, 1, 32, 111, 112, 127, 128, 300]) {
+        const bytes = Uint8Array.from({length}, (_unused, i) => (i * 31 + length) % 256);
+        assert.deepEqual(Buffer.from(sha512_256(bytes)), createHash('sha512-256').update(bytes).digest());
+    }
+});
+
+test('an address is valid only with the right checksum', () => {
+    // The address of the all-zero key, as every Algorand tool prints it.
+    assert.equal(VALID_ADDR_1, `${'A'.repeat(52)}Y5HFKQ`);
+    assert.ok(isValidAlgorandAddress(VALID_ADDR_1));
+    assert.ok(isValidAlgorandAddress(` ${VALID_ADDR_2} `));
+    // One mistyped character, the right shape with no checksum, and non-zero unused bits.
+    assert.ok(!isValidAlgorandAddress(`B${VALID_ADDR_1.slice(1)}`));
+    assert.ok(!isValidAlgorandAddress('A'.repeat(58)));
+    assert.ok(!isValidAlgorandAddress(`${VALID_ADDR_1.slice(0, 57)}R`));
+    assert.ok(!isValidAlgorandAddress(null));
+    assert.throws(() => addressToPublicKey('A'.repeat(58)), /invalid Algorand address$/);
+});
+
 test('addressToPublicKey decodes the 32-byte key from a base32 address', () => {
     assert.deepEqual(addressToPublicKey(VALID_ADDR_1), new Uint8Array(32));
-    assert.equal(addressToPublicKey(VALID_ADDR_1).length, 32);
+    assert.deepEqual(addressToPublicKey(VALID_ADDR_2), new Uint8Array(32).fill(7));
     assert.deepEqual(Array.from(base64ToBytes('SGVsbG8=')), [72, 101, 108, 108, 111]);
 });
 

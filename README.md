@@ -50,7 +50,9 @@ gnome-extensions enable pact-pools@pxke.me
 
 On Wayland, log out and back in before enabling it: GNOME Shell only notices a new or changed extension at login.
 
-Then open Preferences (`gnome-extensions prefs pact-pools@pxke.me`), paste one or more Algorand MainNet addresses and click **Save Wallets**.
+Tested on GNOME Shell 48.8 and 49.10 (Fedora 42 and 43) and 50.1 (Ubuntu).
+
+Then open Preferences (`gnome-extensions prefs pact-pools@pxke.me`), paste one or more Algorand MainNet addresses and click **Save Wallets**. A mistyped address is refused: the checksum built into every Algorand address is verified.
 
 ## Development
 

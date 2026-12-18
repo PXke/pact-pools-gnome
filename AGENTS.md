@@ -7,7 +7,7 @@ A read-only GNOME Shell extension (GNOME 48-50) that shows a Pact.fi portfolio i
 
 - `lib/pact.js`: all decoding, valuation and formatting. `lib/loader.js`: which requests a refresh makes, and what happens when one fails. Both are pure JavaScript with **no `gi://` or `resource://` imports**, so they run in Node tests and in GJS; the loader gets its `fetchJson` from the caller.
 - `extension.js`: the Soup session, panel and menu. No valuation math and no request logic here.
-- `prefs.js`, `schemas/`: settings. `tests/`: Node tests of `lib/`, with a fake `fetchJson` for the loader.
+- `prefs.js`, `schemas/`: settings. `icons/`: icons the extension ships; do not rely on a themed icon name outside the core GNOME set (the Ubuntu theme has icons Fedora's lacks). `tests/`: Node tests of `lib/`, with a fake `fetchJson` for the loader.
 - `tools/portfolio.mjs`: prints a live portfolio through the same code. `docs/screenshot.png` is made from demo data, never from a real wallet.
 - Edit this repo, never the installed copy in `~/.local/share/gnome-shell/extensions/`: `make install` deletes and replaces it.
 
@@ -63,8 +63,9 @@ When Pact's numbers and ours disagree, check the API response and the chain befo
    ```
 
    Expect a `[pact-pools] refreshed` debug line and no `JS ERROR`. To look at the menu, add `--unsafe-mode`, open it with the `org.gnome.Shell.Eval` D-Bus method and capture it with `org.gnome.Shell.Screenshot`.
-5. On Wayland the running desktop keeps the old code until the owner logs out and back in; disabling and enabling is not enough. Say so in the report.
-6. Update `README.md` when a feature changes. Never say tests pass if you did not run them.
+5. Before a release, or after a change to the GNOME API calls, repeat step 4 on every version in `metadata.json`. An older shell runs headless in a Fedora container (Fedora 42 has GNOME 48, Fedora 43 has GNOME 49) with `gnome-shell`, `gnome-extensions-app`, `dbus-daemon` and `mesa-dri-drivers` installed, `DBUS_SYSTEM_BUS_ADDRESS` set to the session bus and a writable `/tmp/.X11-unix`.
+6. On Wayland the running desktop keeps the old code until the owner logs out and back in; disabling and enabling is not enough. Say so in the report.
+7. Update `README.md` when a feature changes. Never say tests pass if you did not run them.
 
 ## 7. Report shape
 

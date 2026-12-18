@@ -2,7 +2,8 @@ UUID := pact-pools@pxke.me
 INSTALL_DIR := $(HOME)/.local/share/gnome-shell/extensions/$(UUID)
 BUNDLE := $(UUID).shell-extension.zip
 SCHEMA := schemas/org.gnome.shell.extensions.pact-pools.gschema.xml
-SOURCES := metadata.json extension.js prefs.js stylesheet.css LICENSE lib/pact.js lib/loader.js $(SCHEMA)
+SOURCES := metadata.json extension.js prefs.js stylesheet.css LICENSE lib/pact.js lib/loader.js \
+	icons/pact-external-link-symbolic.svg $(SCHEMA)
 
 .PHONY: compile-schemas install uninstall pack test lint clean
 

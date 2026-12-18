@@ -10,9 +10,9 @@ import {
     clmmSharesBoxName,
     clmmUserBoxPrefix,
 } from '../lib/pact.js';
-import {CLMM_STATE, clmmBox} from './helpers.mjs';
+import {CLMM_STATE, algorandAddress, clmmBox} from './helpers.mjs';
 
-const WALLET = 'A'.repeat(58);
+const WALLET = algorandAddress(new Uint8Array(32).fill(1));
 const PACT = 'https://pact.test/api/v1';
 const ALGOD = 'https://algod.test';
 const CLMM_POOL_ID = '42';

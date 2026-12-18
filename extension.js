@@ -625,9 +625,9 @@ export default class PactPoolsExtension extends Extension {
                 style_class: 'pact-open-btn',
                 can_focus: true,
                 y_align: Clutter.ActorAlign.CENTER,
+                // Shipped with the extension: icon themes do not agree on a name for this icon.
                 child: new St.Icon({
-                    icon_name: 'adw-external-link-symbolic',
-                    fallback_icon_name: 'external-link-symbolic',
+                    gicon: Gio.FileIcon.new(this.dir.get_child('icons/pact-external-link-symbolic.svg')),
                     icon_size: 14,
                 }),
             });

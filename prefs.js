@@ -70,18 +70,22 @@ export default class PactPoolsPreferences extends ExtensionPreferences {
             const [start, end] = textView.buffer.get_bounds();
             const raw = textView.buffer.get_text(start, end, false);
             const {valid, invalid} = parseWalletAddresses(raw);
+            const plural = count => `${count} address${count === 1 ? '' : 'es'}`;
             if (invalid.length > 0) {
+                // The text stays as typed, so a mistyped address can be corrected.
                 updateStatus(
-                    `Ignored ${invalid.length} invalid address(es) (must be 58-char Algorand base32). Saved ${valid.length} valid address(es).`,
+                    `${plural(invalid.length)} not saved: an Algorand address has 58 characters and ` +
+                    `a built-in checksum, so check for a typing mistake. Saved ${plural(valid.length)}.`,
                     true
                 );
             } else if (valid.length === 0) {
                 updateStatus('Cleared saved wallets.');
             } else {
-                updateStatus(`Saved ${valid.length} valid Algorand address${valid.length === 1 ? '' : 'es'}.`);
+                updateStatus(`Saved ${plural(valid.length)}.`);
             }
             settings.set_strv('wallet-addresses', valid);
-            textView.buffer.set_text(valid.join('\n'), -1);
+            if (invalid.length === 0)
+                textView.buffer.set_text(valid.join('\n'), -1);
         };
 
         saveBtn.connect('clicked', validateAndSave);

@@ -1,3 +1,5 @@
+import {createHash} from 'node:crypto';
+
 // Fixtures shared by the test files.
 
 export const Q64 = 2 ** 64;
@@ -23,4 +25,19 @@ export function clmmBox(slots) {
         }
     }
     return value;
+}
+
+const BASE32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+
+// The address of a 32-byte public key, built with Node's own SHA-512/256.
+export function algorandAddress(publicKey) {
+    const checksum = createHash('sha512-256').update(publicKey).digest().subarray(28);
+    let bitString = '';
+    for (const byte of [...publicKey, ...checksum])
+        bitString += byte.toString(2).padStart(8, '0');
+    bitString += '00';
+    let address = '';
+    for (let i = 0; i < bitString.length; i += 5)
+        address += BASE32[parseInt(bitString.slice(i, i + 5), 2)];
+    return address;
 }
