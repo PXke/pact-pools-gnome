@@ -1,9 +1,9 @@
 {
   "uuid": "pact-pools@pxke.me",
   "name": "Pact Pools Tracker",
-  "description": "Track your Algorand Pact.fi liquidity pool contributions, live token composition, and APR in the GNOME top bar. Click any pool in the dropdown to pin it to the top bar.",
+  "description": "Shows the value of your Pact.fi portfolio on Algorand in the top bar: wallet holdings, liquidity pool positions (including concentrated liquidity) and farm stakes, with APR. Click a pool or farm in the menu to pin it to the top bar.\n\nRead-only: it needs only public addresses. It contacts the Algorand node and the Pact API set in Preferences, and nothing else. Not affiliated with Pact.",
   "url": "https://github.com/PXke/pact-pools-gnome",
   "settings-schema": "org.gnome.shell.extensions.pact-pools",
   "shell-version": ["48", "49", "50"],
-  "version": 1
+  "version-name": "1.1"
 }

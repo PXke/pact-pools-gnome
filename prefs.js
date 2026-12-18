@@ -111,14 +111,14 @@ export default class PactPoolsPreferences extends ExtensionPreferences {
 
         // --- Display group ---
         const displayGroup = new Adw.PreferencesGroup({
-            title: 'Top Bar & Refresh',
-            description: 'Tip: click any pool inside the top-bar dropdown menu to pin that pool instead of the total portfolio.',
+            title: 'Top Bar and Refresh',
+            description: 'Tip: click a pool or farm in the top-bar menu to pin it instead of the total portfolio.',
         });
         page.add(displayGroup);
 
         const intervalRow = new Adw.SpinRow({
             title: 'Refresh interval (minutes)',
-            subtitle: 'How often to fetch updated pool reserves and balances',
+            subtitle: 'How often to fetch balances, pool reserves and prices',
             adjustment: new Gtk.Adjustment({
                 lower: 1,
                 upper: 60,
@@ -137,7 +137,7 @@ export default class PactPoolsPreferences extends ExtensionPreferences {
 
         const aprRow = new Adw.SwitchRow({
             title: 'Show APR in top bar',
-            subtitle: 'Display the pinned pool APR (or weighted portfolio APR) next to the USD value',
+            subtitle: 'Display the APR of the pinned pool or farm, or the weighted APR of all of them, next to the USD value',
         });
         settings.bind('show-apr-in-panel', aprRow, 'active', Gio.SettingsBindFlags.DEFAULT);
         displayGroup.add(aprRow);
@@ -164,9 +164,10 @@ export default class PactPoolsPreferences extends ExtensionPreferences {
             label: 'Reset to Total',
             valign: Gtk.Align.CENTER,
         });
-        resetPinBtn.connect('clicked', () => {
-            settings.set_string('pinned-target', 'total');
-            resetPinRow.set_subtitle('Current: total');
+        resetPinBtn.connect('clicked', () => settings.set_string('pinned-target', 'total'));
+        // The pin also changes from the top-bar menu while this window is open.
+        settings.connect('changed::pinned-target', () => {
+            resetPinRow.set_subtitle(`Current: ${settings.get_string('pinned-target')}`);
         });
         resetPinRow.add_suffix(resetPinBtn);
         displayGroup.add(resetPinRow);
@@ -174,22 +175,19 @@ export default class PactPoolsPreferences extends ExtensionPreferences {
         // --- Endpoints group ---
         const apiGroup = new Adw.PreferencesGroup({
             title: 'API Endpoints (Advanced)',
-            description: 'Customize if you run your own Algorand node.',
+            description: 'Change these to use your own Algorand node. Your addresses are sent to the algod node.',
         });
         page.add(apiGroup);
 
-        const algodRow = new Adw.EntryRow({
-            title: 'Algod REST URL',
-            text: settings.get_string('algod-url'),
-        });
-        settings.bind('algod-url', algodRow, 'text', Gio.SettingsBindFlags.DEFAULT);
-        apiGroup.add(algodRow);
-
-        const pactRow = new Adw.EntryRow({
-            title: 'Pact API v1 URL',
-            text: settings.get_string('pact-api-url'),
-        });
-        settings.bind('pact-api-url', pactRow, 'text', Gio.SettingsBindFlags.DEFAULT);
-        apiGroup.add(pactRow);
+        // Saved with the row's apply button, so a half-typed URL is never used for a refresh.
+        for (const [key, title] of [['algod-url', 'Algod REST URL'], ['pact-api-url', 'Pact API v1 URL']]) {
+            const row = new Adw.EntryRow({
+                title,
+                text: settings.get_string(key),
+                show_apply_button: true,
+            });
+            row.connect('apply', () => settings.set_string(key, row.get_text().trim()));
+            apiGroup.add(row);
+        }
     }
 }

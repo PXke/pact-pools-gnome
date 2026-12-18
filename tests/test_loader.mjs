@@ -1,0 +1,203 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import {CancelledError, fetchAllPages, loadPortfolio} from '../lib/loader.js';
+import {
+    addressToPublicKey,
+    base64ToBytes,
+    bytesToBase64,
+    clmmLiquidityBoxName,
+    clmmSharesBoxName,
+    clmmUserBoxPrefix,
+} from '../lib/pact.js';
+import {CLMM_STATE, clmmBox} from './helpers.mjs';
+
+const WALLET = 'A'.repeat(58);
+const PACT = 'https://pact.test/api/v1';
+const ALGOD = 'https://algod.test';
+const CLMM_POOL_ID = '42';
+
+const b64 = text => bytesToBase64(new TextEncoder().encode(text));
+const uintEntry = (name, uint) => ({key: b64(name), value: {type: 2, uint}});
+const positionBoxName = (publicKey, group) => bytesToBase64(Uint8Array.from([
+    ...base64ToBytes(clmmUserBoxPrefix(publicKey)),
+    ...base64ToBytes(clmmLiquidityBoxName(group)),
+]));
+
+// One wallet holding 2 ALGO, 3 TOK (priced 2 USD), 1 NOPRICE, half the LP supply of pool 500,
+// a stake of 1 LP in factory farm 801, and a CLMM position in pool 42.
+function chainAndApi() {
+    const lpPool = {
+        poolId: '500',
+        protocol: 'constant_product',
+        feeBps: 30,
+        tokenA: {assetId: '0', symbol: 'ALGO', decimals: 6},
+        tokenB: {assetId: '31566704', symbol: 'USDC', decimals: 6},
+        lpToken: {assetId: '700', symbol: 'LP', decimals: 6},
+        reserveA: '4000000',
+        reserveB: '6000000',
+        totalLpSupply: '2000000',
+        tvlUsd: 1000,
+        aprFraction: 0.05,
+    };
+    const clmmPool = {
+        poolId: CLMM_POOL_ID,
+        protocol: 'concentrated_liquidity',
+        feeBps: 30,
+        tokenA: {assetId: '0', symbol: 'ALGO', decimals: 6},
+        tokenB: {assetId: '31566704', symbol: 'USDC', decimals: 6},
+        reserveA: '1100',
+        reserveB: '1000',
+        tvlUsd: 5000,
+        aprFraction: 0.2,
+    };
+    const userBox = positionBoxName(addressToPublicKey(WALLET), 0);
+    const boxes = new Map([
+        // Effective liquidity: 3200 * 12800 / 6400 = 6400 on tick 5, 1280 * 5120 / 2560 = 2560 on tick 7.
+        [userBox, clmmBox([[5, 3200], [7, 1280]])],
+        [clmmSharesBoxName(0), clmmBox([[5, 6400], [7, 2560]])],
+        [clmmLiquidityBoxName(0), clmmBox([[5, 12800], [7, 5120]])],
+    ]);
+    return {
+        account: {
+            amount: 2_000_000,
+            assets: [
+                {'asset-id': 900, amount: 3_000_000},
+                {'asset-id': 901, amount: 5},
+                {'asset-id': 700, amount: 1_000_000},
+            ],
+            'apps-local-state': [{id: 801, 'key-value': [uintEntry('staked', 1_000_000)]}],
+        },
+        factoryFarms: [
+            {farmId: '801', name: 'ALGO / USDC', aprFraction: 0.3, inputs: [{assetId: '700', symbol: 'LP', decimals: 6}]},
+            {farmId: '802', name: 'Other', aprFraction: 0.1, inputs: [{assetId: '900', symbol: 'TOK', decimals: 6}]},
+        ],
+        lpPool,
+        clmmPool,
+        assets: [
+            {assetId: '0', symbol: 'ALGO', decimals: 6, usdPrice: 0.5},
+            {assetId: '900', symbol: 'TOK', decimals: 6, usdPrice: 2},
+            {assetId: '901', symbol: 'NOPRICE', decimals: 0},
+        ],
+        userBox,
+        boxes,
+        // A second account's position box in the same pool.
+        foreignBox: positionBoxName(new Uint8Array(32).fill(7), 0),
+    };
+}
+
+// A fetchJson over the fixture. `fail(url)` returning true makes that request reject.
+function fakeFetch(world, {fail = () => false, ignorePrefix = false} = {}) {
+    const requests = [];
+    const fetchJson = async rawUrl => {
+        requests.push(rawUrl);
+        const url = new URL(rawUrl);
+        if (fail(url))
+            throw new Error(`HTTP 500 from ${url.pathname}`);
+        const ids = (url.searchParams.get('ids') || '').split(',');
+        const path = url.pathname;
+        if (path === `/v2/accounts/${WALLET}`)
+            return world.account;
+        if (path === '/api/v1/factory-farms')
+            return {data: world.factoryFarms};
+        if (path === '/api/v1/pools/by-lp')
+            return {data: ids.includes('700') ? [{poolId: '500', lpToken: world.lpPool.lpToken}] : []};
+        if (path === '/api/v1/pools' && url.searchParams.get('protocol') === 'concentrated_liquidity')
+            return {data: [world.clmmPool], meta: {page: {hasMore: false}}};
+        if (path === '/api/v1/pools')
+            return {data: ids.includes('500') ? [world.lpPool] : [], meta: {page: {hasMore: false}}};
+        if (path === '/api/v1/assets')
+            return {data: world.assets.filter(row => ids.includes(row.assetId))};
+        if (path === `/v2/applications/${CLMM_POOL_ID}/boxes`) {
+            const prefix = url.searchParams.get('prefix').replace('b64:', '');
+            const names = [world.userBox, world.foreignBox];
+            return {boxes: names.filter(name => ignorePrefix || name.startsWith(prefix.slice(0, 40))).map(name => ({name}))};
+        }
+        if (path === `/v2/applications/${CLMM_POOL_ID}/box`)
+            return {value: bytesToBase64(world.boxes.get(url.searchParams.get('name').replace('b64:', '')))};
+        if (path === `/v2/applications/${CLMM_POOL_ID}`)
+            return {params: {'global-state': Object.entries(CLMM_STATE).map(([name, uint]) => uintEntry(name, uint))}};
+        throw new Error(`unexpected request ${rawUrl}`);
+    };
+    return {fetchJson, requests};
+}
+
+const load = fetchJson => loadPortfolio({fetchJson, wallets: [WALLET], pactBase: PACT, algodBase: ALGOD});
+const byId = portfolio => Object.fromEntries(portfolio.positions.map(pos => [pos.poolId ?? pos.pairLabel, pos]));
+// The wallet's CLMM share: 110 raw units of token A at price 1, in a pool holding 1100 + 1000.
+const CLMM_SHARE = 110 / 2100;
+const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} is not ${expected}`);
+
+test('loadPortfolio values wallet, LP, farm and CLMM positions from the two APIs', async () => {
+    const {fetchJson, requests} = fakeFetch(chainAndApi());
+    const portfolio = await load(fetchJson);
+    const positions = byId(portfolio);
+
+    near(positions['500'].usdValue, 500); // half the LP supply of a 1000 USD pool
+    near(positions['801'].usdValue, 500); // 1 LP staked, 500 USD each
+    near(positions.TOK.usdValue, 6);
+    near(positions.ALGO.usdValue, 1);
+    near(positions[CLMM_POOL_ID].share, CLMM_SHARE);
+    near(positions[CLMM_POOL_ID].usdValue, 5000 * CLMM_SHARE);
+    assert.equal(positions[CLMM_POOL_ID].inRange, true);
+
+    near(portfolio.totals.liquidity, 500 + 5000 * CLMM_SHARE);
+    near(portfolio.totals.farms, 500);
+    near(portfolio.totals.wallet, 7);
+    assert.equal(portfolio.unpricedCount, 1);
+    assert.equal(portfolio.partial, false);
+
+    // The LP token is not priced as a wallet asset, and no list is downloaded that the wallet does not need.
+    assert.ok(!requests.some(url => url.includes('/farms?')), 'legacy farm list fetched without a legacy stake');
+    assert.ok(!requests.some(url => url.includes('/assets?') && /[=,]700(,|$)/.test(url)));
+});
+
+test('an unreadable CLMM pool or price list leaves the rest and marks the total partial', async () => {
+    const brokenPool = fakeFetch(chainAndApi(), {fail: url => url.pathname.endsWith('/boxes')});
+    const withoutClmm = await load(brokenPool.fetchJson);
+    assert.equal(withoutClmm.partial, true);
+    assert.equal(withoutClmm.positions.some(pos => pos.poolId === CLMM_POOL_ID), false);
+    near(withoutClmm.totals.liquidity, 500);
+
+    const brokenPrices = fakeFetch(chainAndApi(), {fail: url => url.pathname.endsWith('/assets')});
+    const withoutPrices = await load(brokenPrices.fetchJson);
+    assert.equal(withoutPrices.partial, true);
+    assert.equal(withoutPrices.totals.wallet, 0);
+    near(withoutPrices.totals.liquidity, 500 + 5000 * CLMM_SHARE);
+});
+
+test('required data that cannot be read rejects instead of showing an empty portfolio', async () => {
+    for (const path of [`/v2/accounts/${WALLET}`, '/api/v1/pools/by-lp', '/api/v1/pools']) {
+        const {fetchJson} = fakeFetch(chainAndApi(), {fail: url => url.pathname === path});
+        await assert.rejects(load(fetchJson), /HTTP 500/, path);
+    }
+});
+
+test('a cancelled request rejects even where a failure would only mean a partial total', async () => {
+    const {fetchJson} = fakeFetch(chainAndApi());
+    const cancelling = async url => {
+        if (url.includes('/boxes'))
+            throw new CancelledError();
+        return fetchJson(url);
+    };
+    await assert.rejects(load(cancelling), CancelledError);
+});
+
+test('position boxes of other accounts are ignored when a node does not filter by prefix', async () => {
+    const {fetchJson} = fakeFetch(chainAndApi(), {ignorePrefix: true});
+    const portfolio = await load(fetchJson);
+    near(byId(portfolio)[CLMM_POOL_ID].share, CLMM_SHARE);
+});
+
+test('fetchAllPages follows cursors and refuses a list that never ends', async () => {
+    const pages = {
+        '': {data: [1, 2], meta: {page: {hasMore: true, nextCursor: 'c 1'}}},
+        'c 1': {data: [3], meta: {page: {hasMore: false}}},
+    };
+    const paged = async url => pages[new URL(url).searchParams.get('cursor') ?? ''];
+    assert.deepEqual(await fetchAllPages(paged, 'https://pact.test/list?x=1'), [1, 2, 3]);
+
+    const endless = async () => ({data: [1], meta: {page: {hasMore: true, nextCursor: 'again'}}});
+    await assert.rejects(fetchAllPages(endless, 'https://pact.test/list?x=1'), /more than 50 pages/);
+    await assert.rejects(fetchAllPages(async () => ({}), 'https://pact.test/list?x=1'), /unexpected list response/);
+});

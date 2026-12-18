@@ -1,0 +1,15 @@
+{
+  "name": "pact-pools-gnome",
+  "private": true,
+  "type": "module",
+  "description": "Development tooling only. The extension itself has no dependencies.",
+  "scripts": {
+    "lint": "eslint .",
+    "test": "node --test tests/test_*.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.0",
+    "eslint": "^9.39.0",
+    "globals": "^16.5.0"
+  }
+}

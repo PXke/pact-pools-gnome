@@ -18,6 +18,7 @@ import {
     redactUrl,
     resolvePanelDisplay,
 } from '../lib/pact.js';
+import {CLMM_STATE, FLIP, clmmBox} from './helpers.mjs';
 
 const VALID_ADDR_1 = 'A'.repeat(58);
 const VALID_ADDR_2 = 'B'.repeat(58);
@@ -140,30 +141,6 @@ test('formatters produce clean readable numbers', () => {
     assert.equal(formatTokenAmount(0.00425), '0.00425');
 });
 
-const Q64 = 2 ** 64;
-const FLIP = 1_000_000;
-
-// Pool state with current_tick 5, non-flipped domain, price 1, range ratio r = 2.
-const CLMM_STATE = {
-    current_tick: 5,
-    d: 0,
-    current_price: Q64,
-    low_price: 2 * Q64,
-    high_price: Q64,
-};
-
-function clmmBox(slots) {
-    const value = new Uint8Array(1000);
-    for (const [index, liquidity] of slots) {
-        let rest = liquidity;
-        for (let byte = 9; byte >= 0; byte--) {
-            value[index * 10 + byte] = rest % 256;
-            rest = Math.floor(rest / 256);
-        }
-    }
-    return value;
-}
-
 test('addressToPublicKey decodes the 32-byte key from a base32 address', () => {
     assert.deepEqual(addressToPublicKey(VALID_ADDR_1), new Uint8Array(32));
     assert.equal(addressToPublicKey(VALID_ADDR_1).length, 32);
@@ -174,7 +151,7 @@ test('addressToPublicKey decodes the 32-byte key from a base32 address', () => {
 // The wallet owns half the pool's shares and the pool's liquidity is twice its total shares, so
 // userShares * tickLiquidity / tickShares = (T / 2) * (2T) / T = T for each slot (T = tickShares).
 function clmmGroup(group, effective) {
-    const slots = (scale) => effective.map(([slot, value]) => [slot, value * scale]);
+    const slots = scale => effective.map(([slot, value]) => [slot, value * scale]);
     return {
         group,
         userShares: clmmBox(effective.map(([slot, value]) => [slot, value / 2])),
@@ -195,12 +172,14 @@ test('decodeClmmPosition sums in-range ticks in both domains and reports range',
     assert.equal(pos.amountBRaw, 100);
     assert.equal(pos.priceRaw, 1);
     assert.equal(pos.inRange, true);
-    assert.equal(pos.tickLow, 5);
-    assert.equal(pos.tickHigh, FLIP + 1);
 
     const above = decodeClmmPosition({globalState: CLMM_STATE, groups: [clmmGroup(0, [[7, 2560]])]});
     assert.equal(above.amountARaw, 10);
     assert.equal(above.inRange, false);
+
+    // Liquidity on both sides of the active tick but none on it: not earning, so not in range.
+    const gap = decodeClmmPosition({globalState: CLMM_STATE, groups: [clmmGroup(0, [[4, 6400], [7, 2560]])]});
+    assert.equal(gap.inRange, false);
 
     assert.equal(decodeClmmPosition({globalState: CLMM_STATE, groups: [clmmGroup(0, [])]}), null);
 });
@@ -402,7 +381,7 @@ test('redactUrl never exposes an account address or a box name', () => {
     );
 });
 
-test('matchUserBoxNames keeps only position boxes of the tracked wallets', () => {
+test('matchUserBoxNames keeps only the position boxes of the given account', () => {
     const keys = [VALID_ADDR_1, VALID_ADDR_2].map(addressToPublicKey);
     const boxName = (prefix, key, group) => bytesToBase64(
         Uint8Array.from([prefix.charCodeAt(0), ...key, ...base64ToBytes(clmmLiquidityBoxName(group))])
@@ -415,7 +394,8 @@ test('matchUserBoxNames keeps only position boxes of the tracked wallets', () =>
         clmmLiquidityBoxName(0),
         clmmSharesBoxName(0),
     ];
-    assert.deepEqual(matchUserBoxNames(names, keys), [{name: mine, walletIndex: 1, group: FLIP + 3}]);
+    assert.deepEqual(matchUserBoxNames(names, keys[1]), [{name: mine, group: FLIP + 3}]);
+    assert.deepEqual(matchUserBoxNames(names, keys[0]), []);
 });
 
 test('decodeGlobalState reads uints, treats an omitted uint as zero and skips bytes', () => {

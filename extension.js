@@ -13,20 +13,12 @@ import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
+import {CancelledError, loadPortfolio} from './lib/loader.js';
 import {
-    addressToPublicKey,
-    assetIdsToPrice,
-    base64ToBytes,
-    clmmLiquidityBoxName,
-    clmmSharesBoxName,
-    computePortfolio,
-    decodeClmmPosition,
-    decodeGlobalState,
     formatPct,
     formatTokenAmount,
     formatUsd,
     isValidAlgorandAddress,
-    matchUserBoxNames,
     redactUrl,
     resolvePanelDisplay,
 } from './lib/pact.js';
@@ -34,10 +26,6 @@ import {
 const NETWORK_SETTLE_S = 5;
 const MENU_STALE_REFRESH_S = 60;
 const USER_AGENT = 'gnome-pact-pools/1.0';
-const PACT_PAGE_LIMIT = 500;
-const PACT_MAX_PAGES = 50;
-const CLMM_PROTOCOL = 'concentrated_liquidity';
-const ASSET_PRICE_BATCH = 200;
 // Order of the portfolio sections in the dropdown.
 const POSITION_KINDS = ['liquidity', 'farm', 'wallet'];
 
@@ -239,130 +227,11 @@ export default class PactPoolsExtension extends Extension {
                         const text = new TextDecoder('utf-8').decode(bytes.get_data());
                         resolve(JSON.parse(text));
                     } catch (e) {
-                        reject(e);
+                        reject(cancellable.is_cancelled() ? new CancelledError() : e);
                     }
                 }
             );
         });
-    }
-
-    // Follows meta.page.nextCursor until hasMore is false; returns the concatenated `data` arrays.
-    async _fetchAllPages(url, cancellable) {
-        const items = [];
-        let cursor = null;
-        for (let page = 1; page <= PACT_MAX_PAGES; page++) {
-            const pageUrl = cursor ? `${url}&cursor=${encodeURIComponent(cursor)}` : url;
-            const body = await this._fetchJson(pageUrl, cancellable);
-            if (!Array.isArray(body?.data))
-                throw new Error(`unexpected list response from ${redactUrl(pageUrl)}`);
-            items.push(...body.data);
-            // /farms returns everything at once, without meta.page.
-            if (!body.meta?.page?.hasMore)
-                return items;
-            cursor = body.meta.page.nextCursor;
-            if (!cursor)
-                throw new Error(`hasMore without nextCursor from ${redactUrl(pageUrl)}`);
-        }
-        throw new Error(`more than ${PACT_MAX_PAGES} pages from ${redactUrl(url)}`);
-    }
-
-    // Looks up asset prices in batches. A failed batch is logged and its assets stay unpriced; failed reports it.
-    async _fetchAssetRows(pactBase, assetIds, cancellable) {
-        const rows = [];
-        let failed = false;
-        for (let i = 0; i < assetIds.length; i += ASSET_PRICE_BATCH) {
-            const ids = assetIds.slice(i, i + ASSET_PRICE_BATCH);
-            try {
-                const body = await this._fetchJson(
-                    `${pactBase}/assets?chain=algorand-mainnet&ids=${ids.join(',')}`,
-                    cancellable
-                );
-                if (!Array.isArray(body?.data))
-                    throw new Error('unexpected assets response');
-                rows.push(...body.data);
-            } catch (err) {
-                if (cancellable.is_cancelled())
-                    throw err;
-                failed = true;
-                console.warn(`[pact-pools] price batch of ${ids.length} assets failed: ${err?.message || err}`);
-            }
-        }
-        return {rows, failed};
-    }
-
-    // A pool that cannot be read is logged and left out; failed reports it.
-    async _fetchClmmPositions(pools, wallets, algodBase, cancellable) {
-        const publicKeys = wallets.map(addr => addressToPublicKey(addr));
-        const clmmPoolIds = pools
-            .filter(pool => pool?.protocol === CLMM_PROTOCOL)
-            .map(pool => String(pool.poolId));
-        let failed = false;
-        const perPool = await Promise.all(clmmPoolIds.map(async poolId => {
-            try {
-                return await this._fetchClmmPool(poolId, publicKeys, algodBase, cancellable);
-            } catch (err) {
-                if (cancellable.is_cancelled())
-                    throw err;
-                failed = true;
-                console.warn(`[pact-pools] CLMM pool ${poolId} skipped: ${err?.message || err}`);
-                return [];
-            }
-        }));
-        return {positions: perPool.flat(), failed};
-    }
-
-    // Reads one app box by its base64 name and returns its value bytes.
-    async _fetchBoxBytes(algodBase, appId, nameB64, cancellable) {
-        const box = await this._fetchJson(
-            `${algodBase}/v2/applications/${appId}/box?name=${encodeURIComponent(`b64:${nameB64}`)}`,
-            cancellable
-        );
-        return base64ToBytes(box.value);
-    }
-
-    // Returns one decoded position per wallet that has boxes in this pool.
-    async _fetchClmmPool(poolId, publicKeys, algodBase, cancellable) {
-        const listing = await this._fetchJson(`${algodBase}/v2/applications/${poolId}/boxes`, cancellable);
-        const matches = matchUserBoxNames(listing.boxes.map(box => box.name), publicKeys);
-        if (matches.length === 0)
-            return [];
-
-        const app = await this._fetchJson(`${algodBase}/v2/applications/${poolId}`, cancellable);
-        const globalState = decodeGlobalState(app.params['global-state']);
-        // Pool-wide liquidity and shares per tick group, fetched once for each group the wallets use.
-        const groups = [...new Set(matches.map(match => match.group))];
-        const [groupBoxes, userBoxes] = await Promise.all([
-            Promise.all(groups.map(async group => {
-                const [tickLiquidity, tickShares] = await Promise.all([
-                    this._fetchBoxBytes(algodBase, poolId, clmmLiquidityBoxName(group), cancellable),
-                    this._fetchBoxBytes(algodBase, poolId, clmmSharesBoxName(group), cancellable),
-                ]);
-                return [group, {tickLiquidity, tickShares}];
-            })).then(entries => new Map(entries)),
-            Promise.all(matches.map(async match => ({
-                walletIndex: match.walletIndex,
-                group: match.group,
-                userShares: await this._fetchBoxBytes(algodBase, poolId, match.name, cancellable),
-            }))),
-        ]);
-
-        const byWallet = new Map();
-        for (const box of userBoxes) {
-            if (!byWallet.has(box.walletIndex))
-                byWallet.set(box.walletIndex, []);
-            byWallet.get(box.walletIndex).push({
-                group: box.group,
-                userShares: box.userShares,
-                ...groupBoxes.get(box.group),
-            });
-        }
-        const positions = [];
-        for (const walletGroups of byWallet.values()) {
-            const decoded = decodeClmmPosition({globalState, groups: walletGroups});
-            if (decoded)
-                positions.push({poolId, ...decoded});
-        }
-        return positions;
     }
 
     async _refresh(reason) {
@@ -385,57 +254,25 @@ export default class PactPoolsExtension extends Extension {
         const algodBase = (this._settings.get_string('algod-url') || 'https://mainnet-api.algonode.cloud')
             .replace(/\/+$/, '');
 
-        const poolsUrl = `${pactBase}/pools?chain=algorand-mainnet&sort=tvl&limit=${PACT_PAGE_LIMIT}`;
-        const farmsUrl = `${pactBase}/farms?chain=algorand-mainnet&limit=${PACT_PAGE_LIMIT}`;
-        const factoryFarmsUrl = `${pactBase}/factory-farms?chain=algorand-mainnet`;
-
-        // An optional list that fails is logged and replaced by an empty list; the total is then partial.
-        let partial = false;
-        const optional = (label, request) => request.catch(err => {
-            partial = true;
-            console.warn(`[pact-pools] ${label} unavailable: ${err?.message || err}`);
-            return [];
-        });
-
         try {
-            const [pools, farms, factoryFarms, ...accounts] = await Promise.all([
-                this._fetchAllPages(poolsUrl, cancellable),
-                optional('farms', this._fetchAllPages(farmsUrl, cancellable)),
-                optional('factory farms', this._fetchAllPages(factoryFarmsUrl, cancellable)),
-                ...wallets.map(addr => this._fetchJson(`${algodBase}/v2/accounts/${addr}`, cancellable)),
-            ]);
-
-            if (cancellable.is_cancelled() || !this._settings)
-                return;
-
-            const priceLookup = await this._fetchAssetRows(
+            const portfolio = await loadPortfolio({
+                fetchJson: url => this._fetchJson(url, cancellable),
+                wallets,
                 pactBase,
-                assetIdsToPrice({accounts, pools, factoryFarms}),
-                cancellable
-            );
-            if (cancellable.is_cancelled() || !this._settings)
-                return;
-
-            const clmmLookup = await this._fetchClmmPositions(pools, wallets, algodBase, cancellable);
-            if (cancellable.is_cancelled() || !this._settings)
-                return;
-
-            this._portfolio = computePortfolio({
-                accounts,
-                pools,
-                farms,
-                factoryFarms,
-                assetRows: priceLookup.rows,
-                clmmPositions: clmmLookup.positions,
-                partial: partial || priceLookup.failed || clmmLookup.failed,
+                algodBase,
             });
+            if (cancellable.is_cancelled() || !this._settings)
+                return;
+
+            this._portfolio = portfolio;
             this._lastUpdatedAt = GLib.get_monotonic_time() / 1_000_000;
             this._lastUpdatedLabel = timeNow();
             this._lastError = '';
             this._stale = false;
-            console.log(
-                `[pact-pools] refreshed (${reason}): ${this._portfolio.poolCount} pools, ` +
-                `total=${formatUsd(this._portfolio.totalUsd)}${this._portfolio.partial ? ' (partial)' : ''}`
+            // Counts only: amounts never go to the journal.
+            console.debug(
+                `[pact-pools] refreshed (${reason}): ${portfolio.positions.length} positions` +
+                `${portfolio.partial ? ' (partial)' : ''}`
             );
         } catch (err) {
             if (cancellable.is_cancelled() || !this._settings)
@@ -656,7 +493,7 @@ export default class PactPoolsExtension extends Extension {
         row.add_child(dot);
 
         const vbox = new St.BoxLayout({
-            vertical: true,
+            orientation: Clutter.Orientation.VERTICAL,
             style_class: 'pact-pool-vbox',
             x_expand: true,
         });
@@ -673,13 +510,15 @@ export default class PactPoolsExtension extends Extension {
         }));
         vbox.add_child(header);
 
-        const apr = formatPct(this._portfolio.weightedApr);
-        const subText = apr
-            ? `${this._portfolio.poolCount} active pool${this._portfolio.poolCount === 1 ? '' : 's'} · ${apr} weighted APR`
-            : `${this._portfolio.poolCount} active pool${this._portfolio.poolCount === 1 ? '' : 's'}`;
-        vbox.add_child(new St.Label({text: subText, style_class: 'pact-pool-sub'}));
-
+        // The APR is earned on the liquidity and farm positions only, so the line names that amount.
         const totals = this._portfolio.totals;
+        const apr = formatPct(this._portfolio.weightedApr);
+        if (apr) {
+            vbox.add_child(new St.Label({
+                text: `${apr} APR on ${formatUsd(totals.liquidity + totals.farms)} in pools and farms`,
+                style_class: 'pact-pool-sub',
+            }));
+        }
         vbox.add_child(new St.Label({
             text: `Wallet ${formatUsd(totals.wallet)} · Liquidity ${formatUsd(totals.liquidity)} · Farms ${formatUsd(totals.farms)}`,
             style_class: 'pact-pool-sub',
@@ -706,15 +545,16 @@ export default class PactPoolsExtension extends Extension {
             x_expand: true,
         });
 
+        // Wallet rows keep the dot's width, so every row lines up, but show no pin.
         const dot = new St.Label({
-            text: isPinned ? '●' : '○',
+            text: pinnable ? (isPinned ? '●' : '○') : '',
             style_class: isPinned ? 'pact-pin-dot' : 'pact-pin-dot pact-pin-dot-inactive',
             y_align: Clutter.ActorAlign.START,
         });
         row.add_child(dot);
 
         const vbox = new St.BoxLayout({
-            vertical: true,
+            orientation: Clutter.Orientation.VERTICAL,
             style_class: 'pact-pool-vbox',
             x_expand: true,
         });
