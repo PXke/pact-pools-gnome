@@ -10,9 +10,12 @@ import {
     clmmSharesBoxName,
     computePortfolio,
     decodeClmmPosition,
+    decodeGlobalState,
     formatTokenAmount,
     formatUsd,
+    matchUserBoxNames,
     parseWalletAddresses,
+    redactUrl,
     resolvePanelDisplay,
 } from '../lib/pact.js';
 
@@ -386,4 +389,60 @@ test('totals add wallet, liquidity and farm values and APR weights only earning 
     assert.ok(Math.abs(portfolio.weightedApr - 0.175) < 1e-9);
     assert.equal(portfolio.poolCount, 1);
     assert.equal(portfolio.partial, true);
+});
+
+test('redactUrl never exposes an account address or a box name', () => {
+    assert.equal(
+        redactUrl(`https://node.example/v2/accounts/${VALID_ADDR_1}`),
+        'https://node.example/v2/accounts/<address>'
+    );
+    assert.equal(
+        redactUrl('https://node.example/v2/applications/7/box?name=b64%3AdQAA'),
+        'https://node.example/v2/applications/7/box'
+    );
+});
+
+test('matchUserBoxNames keeps only position boxes of the tracked wallets', () => {
+    const keys = [VALID_ADDR_1, VALID_ADDR_2].map(addressToPublicKey);
+    const boxName = (prefix, key, group) => bytesToBase64(
+        Uint8Array.from([prefix.charCodeAt(0), ...key, ...base64ToBytes(clmmLiquidityBoxName(group))])
+    );
+    const mine = boxName('u', keys[1], FLIP + 3);
+    const names = [
+        mine,
+        boxName('u', new Uint8Array(32).fill(9), 0), // another account
+        boxName('x', keys[0], 0), // right length, wrong prefix
+        clmmLiquidityBoxName(0),
+        clmmSharesBoxName(0),
+    ];
+    assert.deepEqual(matchUserBoxNames(names, keys), [{name: mine, walletIndex: 1, group: FLIP + 3}]);
+});
+
+test('decodeGlobalState reads uints, treats an omitted uint as zero and skips bytes', () => {
+    const key = text => bytesToBase64(new TextEncoder().encode(text));
+    assert.deepEqual(decodeGlobalState([
+        {key: key('current_tick'), value: {type: 2, uint: 42}},
+        {key: key('d'), value: {type: 2}},
+        {key: key('vault'), value: {type: 1, bytes: 'AAAA'}},
+    ]), {current_tick: 42, d: 0});
+});
+
+test('positions in pools without a TVL or LP supply are counted as unpriced, not valued at zero', () => {
+    const pool = {
+        tokenA: {assetId: '0', symbol: 'ALGO', decimals: 6},
+        tokenB: {assetId: '5', symbol: 'TOK', decimals: 6},
+        reserveA: '1000000',
+        reserveB: '1000000',
+    };
+    const portfolio = computePortfolio({
+        accounts: [{assets: [{'asset-id': 11, amount: 10}, {'asset-id': 12, amount: 10}]}],
+        pools: [
+            {...pool, poolId: '1', lpToken: {assetId: '11', decimals: 6}, totalLpSupply: '100', tvlUsd: 0},
+            {...pool, poolId: '2', lpToken: {assetId: '12', decimals: 6}, totalLpSupply: '0', tvlUsd: 50},
+            {...pool, poolId: '3', protocol: 'concentrated_liquidity', tvlUsd: 0},
+        ],
+        clmmPositions: [{poolId: '3', amountARaw: 10, amountBRaw: 10, priceRaw: 1, inRange: true}],
+    });
+    assert.deepEqual(portfolio.positions, []);
+    assert.equal(portfolio.unpricedCount, 3);
 });
