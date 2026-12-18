@@ -16,6 +16,7 @@ import {Extension, gettext as _, ngettext} from 'resource:///org/gnome/shell/ext
 import {CancelledError, loadPortfolio} from './lib/loader.js';
 import {
     changeSinceYesterday,
+    dailyEarningsUsd,
     fill,
     foldSmallRows,
     formatChange,
@@ -28,9 +29,11 @@ import {
     portfolioShares,
     RANGE_BAR_BAND,
     rangeBarMarker,
+    rangeEdgeDistance,
     recordTotal,
     redactUrl,
     resolvePanelDisplay,
+    sparklinePoints,
     trackRangeChanges,
     walletSetId,
 } from './lib/pact.js';
@@ -44,8 +47,34 @@ const LOGO_SIZE = 18;
 // Colours of the parts of the total, in the bar under it and in its legend.
 const PART_COLORS = {wallet: '#62a0ea', liquidity: '#5bc8af', farms: '#c061cb', rewards: '#ffa348'};
 const PART_TITLES = {wallet: N_('Wallet'), liquidity: N_('Liquidity'), farms: N_('Farms'), rewards: N_('Rewards')};
-const IN_RANGE_COLOR = '#57e389';
-const OUT_OF_RANGE_COLOR = '#f5c211';
+// Colours drawn on a dark and on a light menu: the same ones as the stylesheet's text colours for each.
+const DRAWN_COLORS = {
+    dark: {good: '#57e389', warning: '#f5c211', loss: '#ff7b63'},
+    light: {good: '#26a269', warning: '#c88800', loss: '#c01c28'},
+};
+// How far the price must fall (↓) or rise (↑) to leave its range or to come back into it, by the side
+// rangeEdgeDistance reports.
+const RANGE_DISTANCE_TEXTS = {
+    lower: N_('↓ {distance}% to exit'),
+    upper: N_('↑ {distance}% to exit'),
+    below: N_('↑ {distance}% to re-enter'),
+    above: N_('↓ {distance}% to re-enter'),
+};
+
+// A theme with dark text draws on a light background. The shell's light and dark styles cannot be told apart
+// by stylesheet alone: Ubuntu keeps a dark panel over light menus.
+function hasLightBackground(actor) {
+    const text = actor.get_theme_node().get_foreground_color();
+    return text.red + text.green + text.blue < 384;
+}
+
+// Marks the actor, so the stylesheet can pick text colours that read on its background.
+function markBackground(actor) {
+    if (hasLightBackground(actor))
+        actor.add_style_class_name('pact-light');
+    else
+        actor.remove_style_class_name('pact-light');
+}
 
 function setColor(cr, hex, alpha = 1) {
     const [red, green, blue] = [1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), 16) / 255);
@@ -63,15 +92,16 @@ function roundedSpan(cr, width, height, start, end) {
     cr.closePath();
 }
 
-function drawnBar(styleClass, draw) {
-    const area = new St.DrawingArea({style_class: styleClass, x_expand: true});
+function drawnBar(styleClass, draw, {expand = true} = {}) {
+    const area = new St.DrawingArea({style_class: styleClass, x_expand: expand, y_align: Clutter.ActorAlign.CENTER});
     area.connect('repaint', () => {
         const cr = area.get_context();
         const [width, height] = area.get_surface_size();
         const text = area.get_theme_node().get_foreground_color();
         // The track takes the menu's text colour, so it shows on a light and on a dark menu.
         const track = () => cr.setSourceRGBA(text.red / 255, text.green / 255, text.blue / 255, 0.16);
-        draw(cr, width, height, track);
+        const colors = hasLightBackground(area) ? DRAWN_COLORS.light : DRAWN_COLORS.dark;
+        draw(cr, width, height, track, colors);
         cr.$dispose();
     });
     return area;
@@ -387,6 +417,7 @@ export default class PactPoolsExtension extends Extension {
 
         const wallets = this._getWallets();
         const actorBox = this._titleLabel.get_parent();
+        markBackground(actorBox);
         const privacyMode = this._settings.get_boolean('privacy-mode');
         if (this._portfolio?.positions.some(pos => pos.inRange === false))
             actorBox.add_style_class_name('pact-out-of-range');
@@ -465,6 +496,7 @@ export default class PactPoolsExtension extends Extension {
             return;
         const menu = this._button.menu;
         menu.removeAll();
+        markBackground(menu.box);
 
         const wallets = this._getWallets();
         if (wallets.length === 0) {
@@ -547,6 +579,12 @@ export default class PactPoolsExtension extends Extension {
             const count = this._portfolio.poolCount;
             statusParts.push(fill(ngettext('{count} pool', '{count} pools', count), {count}));
         }
+        if (this._portfolio?.unpricedCount > 0) {
+            statusParts.push(fill(
+                ngettext('{count} holding unpriced', '{count} holdings unpriced', this._portfolio.unpricedCount),
+                {count: this._portfolio.unpricedCount}
+            ));
+        }
         if (wallets.length > 1)
             statusParts.push(fill(ngettext('{count} wallet', '{count} wallets', wallets.length), {count: wallets.length}));
         if (this._stale && this._lastError)
@@ -601,18 +639,36 @@ export default class PactPoolsExtension extends Extension {
             style_class: 'pact-hero-value',
         }));
 
-        // A partial total is missing a part, so comparing it with yesterday would show a false loss.
-        const change = this._portfolio.partial ? null : changeSinceYesterday(this._readHistory(), {
+        // A partial total is missing a part, so comparing it with the history would show a false loss.
+        const history = this._readHistory();
+        const moment = {
             walletsId: walletSetId(this._getWallets()),
             now: Math.floor(Date.now() / 1000),
             totalUsd: this._portfolio.totalUsd,
-        });
+        };
+        const change = this._portfolio.partial ? null : changeSinceYesterday(history, moment);
         if (change) {
             header.add_child(new St.Label({
                 text: formatChange(change, _),
                 style_class: change.usd < 0 ? 'pact-chip pact-chip-loss' : 'pact-chip pact-chip-gain',
                 y_align: Clutter.ActorAlign.CENTER,
             }));
+        }
+        const points = this._portfolio.partial ? null : sparklinePoints(history, moment);
+        if (points) {
+            header.add_child(new St.Widget({x_expand: true}));
+            header.add_child(drawnBar('pact-sparkline', (cr, width, height, _track, colors) => {
+                // 2 px kept free all around, so the line and its end dot are not cut.
+                const at = point => [2 + point.x * (width - 4), 2 + (1 - point.y) * (height - 4)];
+                setColor(cr, points.at(-1).y < points[0].y ? colors.loss : colors.good);
+                cr.setLineWidth(1.5);
+                cr.moveTo(...at(points[0]));
+                for (const point of points.slice(1))
+                    cr.lineTo(...at(point));
+                cr.stroke();
+                cr.arc(...at(points.at(-1)), 2, 0, 2 * Math.PI);
+                cr.fill();
+            }, {expand: false}));
         }
         vbox.add_child(header);
 
@@ -648,27 +704,19 @@ export default class PactPoolsExtension extends Extension {
             vbox.add_child(legend);
         }
 
-        // The APR is earned on the liquidity and farm positions only, so the line names that amount.
+        // The APR is earned on the liquidity and farm positions only, so the line says so.
         const apr = formatPct(this._portfolio.weightedApr);
         if (apr) {
+            const daily = dailyEarningsUsd(this._portfolio);
+            // Under a cent a day the estimate would read as "$0.00", so the line goes without it.
+            const template = daily >= 0.01
+                ? _('{apr} APR on pools and farms · ≈ {daily}/day')
+                : _('{apr} APR on pools and farms');
             vbox.add_child(new St.Label({
-                text: fill(_('{apr} APR on {value} in pools and farms'), {
-                    apr,
-                    value: formatUsd(totals.liquidity + totals.farms),
-                }),
+                text: fill(template, {apr, daily: formatUsd(daily, {cents: true})}),
                 style_class: 'pact-pool-sub',
             }));
         }
-        if (this._portfolio.unpricedCount > 0) {
-            vbox.add_child(new St.Label({
-                text: fill(
-                    ngettext('{count} holding unpriced', '{count} holdings unpriced', this._portfolio.unpricedCount),
-                    {count: this._portfolio.unpricedCount}
-                ),
-                style_class: 'pact-pool-sub',
-            }));
-        }
-
         row.add_child(vbox);
         item.add_child(row);
         item.connect('activate', () => this._setPinnedTarget('total'));
@@ -757,7 +805,7 @@ export default class PactPoolsExtension extends Extension {
 
         if (pos.priceLow !== undefined) {
             vbox.add_child(new St.Label({
-                text: fill(_('Range {low} to {high} {quote} per {base} · now {now}'), {
+                text: fill(_('{low} – {high} {quote}/{base} · now {now}'), {
                     low: formatPrice(pos.priceLow),
                     high: formatPrice(pos.priceHigh),
                     quote: pos.symbolB,
@@ -768,8 +816,8 @@ export default class PactPoolsExtension extends Extension {
             }));
             const marker = rangeBarMarker({low: pos.priceLow, high: pos.priceHigh, now: pos.priceNow});
             if (marker !== null) {
-                const color = pos.inRange ? IN_RANGE_COLOR : OUT_OF_RANGE_COLOR;
-                vbox.add_child(drawnBar('pact-range-bar', (cr, width, height, track) => {
+                vbox.add_child(drawnBar('pact-range-bar', (cr, width, height, track, colors) => {
+                    const color = pos.inRange ? colors.good : colors.warning;
                     const bandHeight = height / 2;
                     cr.translate(0, (height - bandHeight) / 2);
                     roundedSpan(cr, width, bandHeight, 0, 1);
@@ -799,8 +847,16 @@ export default class PactPoolsExtension extends Extension {
                 share: (pos.share * 100).toFixed((pos.share * 100) >= 0.01 ? 2 : 4),
             });
             const subParts = [sharePct, `TVL ${formatUsd(pos.tvlUsd, {compact: true})}`];
-            if (pos.inRange !== undefined)
+            if (pos.inRange !== undefined) {
                 subParts.push(pos.inRange ? _('in range') : _('out of range'));
+                const distance = rangeEdgeDistance({low: pos.priceLow, high: pos.priceHigh, now: pos.priceNow});
+                // In range is read from the pool's active tick, the distance from prices: say it only when both agree.
+                if (distance && pos.inRange === ['lower', 'upper'].includes(distance.side)) {
+                    subParts.push(fill(_(RANGE_DISTANCE_TEXTS[distance.side]), {
+                        distance: (distance.fraction * 100).toFixed(1),
+                    }));
+                }
+            }
             if (pos.hasStakedLp)
                 subParts.push(pos.stakedFraction >= 0.999 ? _('staked in farm') : _('incl. farm stake'));
             vbox.add_child(new St.Label({

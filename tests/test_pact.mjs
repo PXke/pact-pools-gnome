@@ -8,6 +8,7 @@ import {
     base64ToBytes,
     bytesToBase64,
     changeSinceYesterday,
+    dailyEarningsUsd,
     clmmLiquidityBoxName,
     clmmSharesBoxName,
     computePortfolio,
@@ -33,6 +34,8 @@ import {
     resolvePanelDisplay,
     sha512_256,
     portfolioShares,
+    rangeEdgeDistance,
+    sparklinePoints,
     RANGE_BAR_BAND,
     rangeBarMarker,
     trackRangeChanges,
@@ -710,4 +713,31 @@ test('rangeBarMarker places the price against the range on a log scale', () => {
     assert.ok(wide > start && wide < end);
     for (const bad of [{low: 0, high: 4, now: 1}, {low: 4, high: 4, now: 4}, {low: 1, high: Infinity, now: 2}, {low: 1, high: 4, now: 0}])
         assert.equal(rangeBarMarker(bad), null);
+});
+
+test('sparklinePoints scales the history and the total now, and waits for enough samples', () => {
+    const samples = [[0, 100], [3600, 110], [7200, 90], [10800, 100], [14400, 105]];
+    const points = sparklinePoints({walletsId: 'a', samples}, {walletsId: 'a', now: 18000, totalUsd: 110});
+    assert.deepEqual(points.map(point => point.x), [0, 0.2, 0.4, 0.6, 0.8, 1]);
+    assert.deepEqual(points.map(point => point.y), [0.5, 1, 0, 0.5, 0.75, 1]);
+    assert.equal(sparklinePoints({walletsId: 'a', samples: samples.slice(0, 4)}, {walletsId: 'a', now: 18000, totalUsd: 110}), null);
+    assert.equal(sparklinePoints({walletsId: 'b', samples}, {walletsId: 'a', now: 18000, totalUsd: 110}), null);
+    // A total that never moved draws a flat line in the middle.
+    const flat = sparklinePoints({walletsId: 'a', samples: samples.map(([time]) => [time, 100])}, {walletsId: 'a', now: 18000, totalUsd: 100});
+    assert.ok(flat.every(point => point.y === 0.5));
+});
+
+test('dailyEarningsUsd is a day of the weighted APR on pools and farms', () => {
+    assert.equal(dailyEarningsUsd({weightedApr: 0.365, totals: {wallet: 5000, liquidity: 600, farms: 400, rewards: 9}}), 1);
+    assert.equal(formatUsd(0.8796, {cents: true}), '$0.88');
+    assert.equal(formatUsd(0.8796), '$0.8796');
+});
+
+test('rangeEdgeDistance measures the price move to the nearest bound, or back to the range', () => {
+    assert.deepEqual(rangeEdgeDistance({low: 90, high: 120, now: 100}), {side: 'lower', fraction: 0.1});
+    assert.deepEqual(rangeEdgeDistance({low: 50, high: 110, now: 100}), {side: 'upper', fraction: 0.1});
+    assert.deepEqual(rangeEdgeDistance({low: 110, high: 120, now: 100}), {side: 'below', fraction: 0.1});
+    assert.deepEqual(rangeEdgeDistance({low: 50, high: 80, now: 100}), {side: 'above', fraction: 0.2});
+    assert.equal(rangeEdgeDistance({low: 0, high: 80, now: 100}), null);
+    assert.equal(rangeEdgeDistance({low: 80, high: 80, now: 80}), null);
 });

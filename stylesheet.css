@@ -161,3 +161,29 @@
     height: 12px;
     margin: 3px 0 2px 0;
 }
+
+.pact-sparkline {
+    width: 96px;
+    height: 26px;
+}
+
+/* On a light background (the extension marks it with pact-light): text colours dark enough to read. */
+.pact-light .pact-panel-apr,
+.pact-light .pact-pin-dot {
+    color: #26a269;
+}
+
+.pact-light.pact-out-of-range .pact-panel-title,
+.pact-light .pact-warning {
+    color: #9c6e03;
+}
+
+.pact-light .pact-chip-gain {
+    color: #1b8553;
+    background-color: rgba(38, 162, 105, 0.16);
+}
+
+.pact-light .pact-chip-loss {
+    color: #c01c28;
+    background-color: rgba(192, 28, 40, 0.12);
+}

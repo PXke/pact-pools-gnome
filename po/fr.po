@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Pact Pools Tracker\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-18 16:09+0100\n"
+"POT-Creation-Date: 2026-12-18 16:47+0100\n"
 "PO-Revision-Date: 2026-12-18 13:43+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -15,27 +15,53 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n > 1);\n"
 
-#: extension.js:46 extension.js:80
+#: extension.js:49 extension.js:92
+#, no-javascript-format
 msgid "Wallet"
 msgstr "Portefeuille"
 
-#: extension.js:46 extension.js:80
+#: extension.js:49 extension.js:92
+#, no-javascript-format
 msgid "Liquidity"
 msgstr "Liquidité"
 
-#: extension.js:46 extension.js:80
+#: extension.js:49 extension.js:92
+#, no-javascript-format
 msgid "Farms"
 msgstr "Fermes"
 
-#: extension.js:46
+#: extension.js:49
+#, no-javascript-format
 msgid "Rewards"
 msgstr "Récompenses"
 
-#: extension.js:327
+#: extension.js:56
+#, no-javascript-format
+msgid "↓ {distance}% to exit"
+msgstr "↓ {distance} % avant la sortie"
+
+#: extension.js:57
+#, no-javascript-format
+msgid "↑ {distance}% to exit"
+msgstr "↑ {distance} % avant la sortie"
+
+#: extension.js:58
+#, no-javascript-format
+msgid "↑ {distance}% to re-enter"
+msgstr "↑ {distance} % pour y revenir"
+
+#: extension.js:59
+#, no-javascript-format
+msgid "↓ {distance}% to re-enter"
+msgstr "↓ {distance} % pour y revenir"
+
+#: extension.js:339
+#, no-javascript-format
 msgid "Pact: {pools} out of range"
 msgstr "Pact : {pools} hors de la fourchette"
 
-#: extension.js:328
+#: extension.js:340
+#, no-javascript-format
 msgid ""
 "The position has stopped earning trading fees until the price returns to its "
 "range."
@@ -43,132 +69,165 @@ msgstr ""
 "La position ne perçoit plus de frais d’échange tant que le prix n’est pas "
 "revenu dans sa fourchette."
 
-#: extension.js:411
+#: extension.js:423
+#, no-javascript-format
 msgid "Set wallet"
 msgstr "Ajouter une adresse"
 
-#: extension.js:421
+#: extension.js:433
+#, no-javascript-format
 msgid "Error"
 msgstr "Erreur"
 
-#: extension.js:472
+#: extension.js:484
+#, no-javascript-format
 msgid "Add your Algorand address in Preferences to track Pact.fi pools."
 msgstr ""
 "Ajoutez votre adresse Algorand dans les préférences pour suivre vos pools "
 "Pact.fi."
 
-#: extension.js:478
+#: extension.js:490
+#, no-javascript-format
 msgid "Open Preferences"
 msgstr "Ouvrir les préférences"
 
-#: extension.js:490
+#: extension.js:502
+#, no-javascript-format
 msgid "Fetch failed: {error}"
 msgstr "Échec du chargement : {error}"
 
-#: extension.js:491
+#: extension.js:503
+#, no-javascript-format
 msgid "Loading Pact pools…"
 msgstr "Chargement des pools Pact…"
 
-#: extension.js:499
+#: extension.js:511
+#, no-javascript-format
 msgid "Click a pool or farm to pin it in the top bar · partial total"
 msgstr ""
 "Cliquez sur un pool ou une ferme pour l’épingler dans la barre · total "
 "partiel"
 
-#: extension.js:500
+#: extension.js:512
+#, no-javascript-format
 msgid "Click a pool or farm to pin it in the top bar"
 msgstr "Cliquez sur un pool ou une ferme pour l’épingler dans la barre"
 
-#: extension.js:511
+#: extension.js:523
+#, no-javascript-format
 msgid "No Pact.fi positions found for configured wallet(s)."
 msgstr "Aucune position Pact.fi trouvée pour les adresses configurées."
 
-#: extension.js:529
+#: extension.js:541
+#, no-javascript-format
 msgid "{count} holding under {limit} · {value}"
 msgid_plural "{count} holdings under {limit} · {value}"
 msgstr[0] "{count} avoir sous {limit} · {value}"
 msgstr[1] "{count} avoirs sous {limit} · {value}"
 
-#: extension.js:545
+#: extension.js:557
+#, no-javascript-format
 msgid "Updated {time}"
 msgstr "Mis à jour à {time}"
 
-#: extension.js:548
+#: extension.js:560
+#, no-javascript-format
 msgid "{count} pool"
 msgid_plural "{count} pools"
 msgstr[0] "{count} pool"
 msgstr[1] "{count} pools"
 
-#: extension.js:551
-msgid "{count} wallet"
-msgid_plural "{count} wallets"
-msgstr[0] "{count} adresse"
-msgstr[1] "{count} adresses"
-
-#: extension.js:553
-msgid "stale"
-msgstr "données anciennes"
-
 #: extension.js:564
-msgid "Hide amounts in top bar"
-msgstr "Masquer les montants dans la barre"
-
-#: extension.js:572
-msgid "Refresh now"
-msgstr "Actualiser"
-
-#: extension.js:573
-msgid "Preferences"
-msgstr "Préférences"
-
-#: extension.js:596
-msgid "Total Portfolio"
-msgstr "Portefeuille total"
-
-#: extension.js:655
-msgid "{apr} APR on {value} in pools and farms"
-msgstr "{apr} de rendement annuel sur {value} en pools et fermes"
-
-#: extension.js:665
+#, no-javascript-format
 msgid "{count} holding unpriced"
 msgid_plural "{count} holdings unpriced"
 msgstr[0] "{count} avoir sans prix"
 msgstr[1] "{count} avoirs sans prix"
 
-#: extension.js:760
-msgid "Range {low} to {high} {quote} per {base} · now {now}"
-msgstr "Fourchette de {low} à {high} {quote} par {base} · actuellement {now}"
+#: extension.js:569
+#, no-javascript-format
+msgid "{count} wallet"
+msgid_plural "{count} wallets"
+msgstr[0] "{count} adresse"
+msgstr[1] "{count} adresses"
 
-#: extension.js:798
-#, javascript-format
+#: extension.js:571
+#, no-javascript-format
+msgid "stale"
+msgstr "données anciennes"
+
+#: extension.js:582
+#, no-javascript-format
+msgid "Hide amounts in top bar"
+msgstr "Masquer les montants dans la barre"
+
+#: extension.js:590
+#, no-javascript-format
+msgid "Refresh now"
+msgstr "Actualiser"
+
+#: extension.js:591
+#, no-javascript-format
+msgid "Preferences"
+msgstr "Préférences"
+
+#: extension.js:614
+#, no-javascript-format
+msgid "Total Portfolio"
+msgstr "Portefeuille total"
+
+#: extension.js:693
+#, no-javascript-format
+msgid "{apr} APR on pools and farms · ≈ {daily}/day"
+msgstr "{apr} de rendement annuel sur pools et fermes · ≈ {daily}/jour"
+
+#: extension.js:694
+#, no-javascript-format
+msgid "{apr} APR on pools and farms"
+msgstr "{apr} de rendement annuel sur pools et fermes"
+
+#: extension.js:788
+#, no-javascript-format
+msgid "{low} – {high} {quote}/{base} · now {now}"
+msgstr "{low} – {high} {quote}/{base} · actuellement {now}"
+
+#: extension.js:826
+#, no-javascript-format
 msgid "{share}% of pool"
 msgstr "{share} % du pool"
 
-#: extension.js:803
+#: extension.js:831
+#, no-javascript-format
 msgid "in range"
 msgstr "dans la fourchette"
 
-#: extension.js:803
+#: extension.js:831
+#, no-javascript-format
 msgid "out of range"
 msgstr "hors de la fourchette"
 
-#: extension.js:805
+#: extension.js:841
+#, no-javascript-format
 msgid "staked in farm"
 msgstr "déposé en ferme"
 
-#: extension.js:805
+#: extension.js:841
+#, no-javascript-format
 msgid "incl. farm stake"
 msgstr "dépôt en ferme inclus"
 
 #: prefs.js:18
+#, no-javascript-format
 msgid "Pact Pools"
 msgstr "Pact Pools"
 
 #: prefs.js:25
+#, no-javascript-format
 msgid "Algorand Wallets (Read-Only)"
 msgstr "Adresses Algorand (lecture seule)"
 
 #: prefs.js:26
+#, no-javascript-format
 msgid ""
 "Enter one or more public Algorand MainNet addresses (one per line). Only "
 "public on-chain balances are read; private keys are never needed."
@@ -178,16 +237,19 @@ msgstr ""
 "n’est jamais nécessaire."
 
 #: prefs.js:57
+#, no-javascript-format
 msgid "Save Wallets"
 msgstr "Enregistrer les adresses"
 
 #: prefs.js:76
+#, no-javascript-format
 msgid "Saved {count} address."
 msgid_plural "Saved {count} addresses."
 msgstr[0] "{count} adresse enregistrée."
 msgstr[1] "{count} adresses enregistrées."
 
 #: prefs.js:83
+#, no-javascript-format
 msgid ""
 "{count} address not saved: an Algorand address has 58 characters and a built-"
 "in checksum, so check for a typing mistake."
@@ -202,24 +264,29 @@ msgstr[1] ""
 "caractères et une somme de contrôle, vérifiez la saisie."
 
 #: prefs.js:91
+#, no-javascript-format
 msgid "Cleared saved wallets."
 msgstr "Adresses enregistrées effacées."
 
 #: prefs.js:104
+#, no-javascript-format
 msgid "{count} wallet address configured."
 msgid_plural "{count} wallet addresses configured."
 msgstr[0] "{count} adresse configurée."
 msgstr[1] "{count} adresses configurées."
 
 #: prefs.js:107
+#, no-javascript-format
 msgid "No wallets configured yet."
 msgstr "Aucune adresse configurée."
 
 #: prefs.js:130
+#, no-javascript-format
 msgid "Top Bar and Refresh"
 msgstr "Barre supérieure et actualisation"
 
 #: prefs.js:131
+#, no-javascript-format
 msgid ""
 "Tip: click a pool or farm in the top-bar menu to pin it instead of the total "
 "portfolio."
@@ -228,18 +295,22 @@ msgstr ""
 "place du total."
 
 #: prefs.js:136
+#, no-javascript-format
 msgid "Refresh interval (minutes)"
 msgstr "Intervalle d’actualisation (minutes)"
 
 #: prefs.js:137
+#, no-javascript-format
 msgid "How often to fetch balances, pool reserves and prices"
 msgstr "Fréquence de lecture des soldes, des réserves des pools et des prix"
 
 #: prefs.js:155
+#, no-javascript-format
 msgid "Show APR in top bar"
 msgstr "Afficher le rendement annuel dans la barre"
 
 #: prefs.js:156
+#, no-javascript-format
 msgid ""
 "Display the APR of the pinned pool or farm, or the weighted APR of all of "
 "them, next to the USD value"
@@ -248,28 +319,34 @@ msgstr ""
 "pondéré de l’ensemble, à côté de la valeur en dollars"
 
 #: prefs.js:162
+#, no-javascript-format
 msgid "Compact USD notation in top bar"
 msgstr "Notation compacte des dollars dans la barre"
 
 #: prefs.js:163
+#, no-javascript-format
 msgid "Format large totals as $4.28k instead of $4,280.12"
 msgstr "Affiche les grands totaux sous la forme $4.28k au lieu de $4,280.12"
 
 #: prefs.js:169
+#, no-javascript-format
 msgid "Privacy mode (show only pact.fi)"
 msgstr "Mode discret (afficher seulement pact.fi)"
 
 #: prefs.js:170
+#, no-javascript-format
 msgid "Hide all balances and APR in the top bar until you click the menu"
 msgstr ""
 "Masque les soldes et le rendement dans la barre tant que le menu n’est pas "
 "ouvert"
 
 #: prefs.js:176
+#, no-javascript-format
 msgid "Smallest wallet holding listed (USD)"
 msgstr "Plus petit avoir affiché (USD)"
 
 #: prefs.js:177
+#, no-javascript-format
 msgid ""
 "Smaller holdings share one line in the menu and still count in the total"
 msgstr ""
@@ -277,10 +354,12 @@ msgstr ""
 "le total"
 
 #: prefs.js:190
+#, no-javascript-format
 msgid "Show token logos"
 msgstr "Afficher les logos des jetons"
 
 #: prefs.js:191
+#, no-javascript-format
 msgid ""
 "Logos ship with the extension, for the most used tokens; nothing is "
 "downloaded"
@@ -289,10 +368,12 @@ msgstr ""
 "rien n’est téléchargé"
 
 #: prefs.js:197
+#, no-javascript-format
 msgid "Notify when a position leaves its range"
 msgstr "Notifier quand une position sort de sa fourchette"
 
 #: prefs.js:198
+#, no-javascript-format
 msgid ""
 "A concentrated-liquidity position stops earning fees outside its price range"
 msgstr ""
@@ -300,22 +381,27 @@ msgstr ""
 "fourchette de prix"
 
 #: prefs.js:204
+#, no-javascript-format
 msgid "Top-bar pinned target"
 msgstr "Élément épinglé dans la barre"
 
 #: prefs.js:205 prefs.js:214
+#, no-javascript-format
 msgid "Current: {target}"
 msgstr "Actuel : {target}"
 
 #: prefs.js:208
+#, no-javascript-format
 msgid "Reset to Total"
 msgstr "Revenir au total"
 
 #: prefs.js:221
+#, no-javascript-format
 msgid "API Endpoints (Advanced)"
 msgstr "Points d’accès API (avancé)"
 
 #: prefs.js:222
+#, no-javascript-format
 msgid ""
 "Change these to use your own Algorand node. Your addresses are sent to the "
 "algod node."
@@ -324,29 +410,36 @@ msgstr ""
 "envoyées au nœud algod."
 
 #: prefs.js:227
+#, no-javascript-format
 msgid "Algod REST URL"
 msgstr "URL REST d’algod"
 
 #: prefs.js:227
+#, no-javascript-format
 msgid "Pact API v1 URL"
 msgstr "URL de l’API Pact v1"
 
 #: lib/pact.js:61
+#, no-javascript-format
 msgid "Stable"
 msgstr "Stable"
 
 #: lib/pact.js:64
+#, no-javascript-format
 msgid "Weighted"
 msgstr "Pondéré"
 
-#: lib/pact.js:148
+#: lib/pact.js:149
 msgid "To claim: {rewards}"
 msgstr "À réclamer : {rewards}"
 
-#: lib/pact.js:345
+#: lib/pact.js:346
+#, no-javascript-format
 msgid "Old farm"
 msgstr "Ancienne ferme"
 
-#: lib/pact.js:1239
+#: lib/pact.js:1240
 msgid "{change} in {hours} h"
 msgstr "{change} en {hours} h"
+
+#, no-javascript-format

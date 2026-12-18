@@ -20,6 +20,9 @@ translations: $(CATALOGUES)
 # Rewrites the template from the sources and brings every translation up to date with it.
 pot:
 	xgettext --from-code=UTF-8 --language=JavaScript --keyword=_ --keyword=N_ --keyword=ngettext:1,2 \
+		`# The texts use {name} placeholders, never printf formats: a "%" in one is a plain percent sign.` \
+		--flag=_:1:no-javascript-format --flag=N_:1:no-javascript-format \
+		--flag=ngettext:1:no-javascript-format --flag=ngettext:2:no-javascript-format \
 		--add-comments=Translators --package-name="Pact Pools Tracker" \
 		-o $(POT) $(TRANSLATED)
 	for po in $(wildcard po/*.po); do msgmerge --update --backup=none $$po $(POT); done
