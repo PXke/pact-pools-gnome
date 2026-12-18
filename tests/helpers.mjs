@@ -41,3 +41,26 @@ export function algorandAddress(publicKey) {
         address += BASE32[parseInt(bitString.slice(i, i + 5), 2)];
     return address;
 }
+
+// Global state of a factory farm as the Pact API returns it: 1,000 staked units and a reward index of 0.
+// Nothing is released after lastUpdate unless a test moves paidUntil.
+export function farmState(overrides = {}) {
+    return {
+        inputAssets: ['700'],
+        outputAssets: ['950'],
+        outputWeights: ['1'],
+        startTime: '1000',
+        endTime: '0',
+        duration: '0',
+        minRate: '0',
+        maxRate: '0',
+        inputLossRate: '0',
+        decayIndex: '1000000000000',
+        totalStaked: '1000',
+        totalRewards: '0',
+        rewardsPerStake: '0',
+        lastUpdate: '2000',
+        paidUntil: '2000',
+        ...overrides,
+    };
+}

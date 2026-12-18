@@ -29,6 +29,7 @@ const portfolio = await loadPortfolio({
     wallets,
     pactBase: 'https://app.pact.fi/api/v1',
     algodBase: 'https://mainnet-api.algonode.cloud',
+    now: Math.floor(started / 1000),
 });
 
 for (const pos of portfolio.positions) {
@@ -37,8 +38,10 @@ for (const pos of portfolio.positions) {
         : `${formatTokenAmount(pos.amountA)} ${pos.symbolA}`;
     const range = pos.inRange === undefined ? '' : pos.inRange ? ' in range' : ' out of range';
     console.log(`${pos.kind.padEnd(9)} ${pos.pairLabel.padEnd(16)} ${formatUsd(pos.usdValue).padStart(12)}  ${formatPct(pos.aprFraction).padStart(6)}  ${amounts}${range}`);
+    for (const reward of pos.rewards ?? [])
+        console.log(`${''.padEnd(9)} to claim: ${reward.amount} ${reward.symbol} = ${reward.usdValue === null ? 'no price' : `$${reward.usdValue.toFixed(4)}`}`);
 }
 const {totals} = portfolio;
-console.log(`wallet ${formatUsd(totals.wallet)} · liquidity ${formatUsd(totals.liquidity)} · farms ${formatUsd(totals.farms)} · total ${formatUsd(totals.all)}`);
+console.log(`wallet ${formatUsd(totals.wallet)} · liquidity ${formatUsd(totals.liquidity)} · farms ${formatUsd(totals.farms)} · rewards $${totals.rewards.toFixed(4)} · total ${formatUsd(totals.all)}`);
 console.log(`weighted APR ${formatPct(portfolio.weightedApr)} · ${portfolio.unpricedCount} unpriced${portfolio.partial ? ' · PARTIAL' : ''}`);
 console.log(`${requests} requests, ${(bytes / 1024).toFixed(0)} KB, ${((Date.now() - started) / 1000).toFixed(1)} s`);

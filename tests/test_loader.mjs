@@ -10,7 +10,7 @@ import {
     clmmSharesBoxName,
     clmmUserBoxPrefix,
 } from '../lib/pact.js';
-import {CLMM_STATE, algorandAddress, clmmBox} from './helpers.mjs';
+import {CLMM_STATE, algorandAddress, clmmBox, farmState} from './helpers.mjs';
 
 const WALLET = algorandAddress(new Uint8Array(32).fill(1));
 const PACT = 'https://pact.test/api/v1';
@@ -66,11 +66,29 @@ function chainAndApi() {
                 {'asset-id': 901, amount: 5},
                 {'asset-id': 700, amount: 1_000_000},
             ],
-            'apps-local-state': [{id: 801, 'key-value': [uintEntry('staked', 1_000_000)]}],
+            // 1 LP staked, with 5,000,000 reward units credited and not yet claimed.
+            'apps-local-state': [{
+                id: 801,
+                'key-value': [uintEntry('staked', 1_000_000), uintEntry('rewards', 5_000_000)],
+            }],
         },
         factoryFarms: [
-            {farmId: '801', name: 'ALGO / USDC', aprFraction: 0.3, inputs: [{assetId: '700', symbol: 'LP', decimals: 6}]},
-            {farmId: '802', name: 'Other', aprFraction: 0.1, inputs: [{assetId: '900', symbol: 'TOK', decimals: 6}]},
+            {
+                farmId: '801',
+                name: 'ALGO / USDC',
+                aprFraction: 0.3,
+                inputs: [{assetId: '700', symbol: 'LP', decimals: 6}],
+                outputs: [{assetId: '950', symbol: 'RWD', decimals: 6}],
+                state: farmState(),
+            },
+            {
+                farmId: '802',
+                name: 'Other',
+                aprFraction: 0.1,
+                inputs: [{assetId: '900', symbol: 'TOK', decimals: 6}],
+                outputs: [{assetId: '950', symbol: 'RWD', decimals: 6}],
+                state: farmState({inputAssets: ['900']}),
+            },
         ],
         lpPool,
         clmmPool,
@@ -80,6 +98,7 @@ function chainAndApi() {
             {assetId: '0', symbol: 'ALGO', decimals: 6, usdPrice: 0.5},
             {assetId: '900', symbol: 'TOK', decimals: 6, usdPrice: 2},
             {assetId: '901', symbol: 'NOPRICE', decimals: 0},
+            {assetId: '950', symbol: 'RWD', decimals: 6, usdPrice: 0.1},
         ],
         userBox,
         boxes,
@@ -131,7 +150,8 @@ function fakeFetch(world, {fail = () => false, ignorePrefix = false} = {}) {
     return {fetchJson, requests};
 }
 
-const load = fetchJson => loadPortfolio({fetchJson, wallets: [WALLET], pactBase: PACT, algodBase: ALGOD});
+const NOW = 5000;
+const load = fetchJson => loadPortfolio({fetchJson, wallets: [WALLET], pactBase: PACT, algodBase: ALGOD, now: NOW});
 const byId = portfolio => Object.fromEntries(portfolio.positions.map(pos => [pos.poolId ?? pos.pairLabel, pos]));
 // The wallet's CLMM share: 110 raw units of token A at price 1, in a pool holding 1100 + 1000.
 const CLMM_SHARE = 110 / 2100;
@@ -152,6 +172,7 @@ test('loadPortfolio values wallet, LP, farm and CLMM positions from the two APIs
 
     near(portfolio.totals.liquidity, 500 + 5000 * CLMM_SHARE);
     near(portfolio.totals.farms, 500);
+    near(portfolio.totals.rewards, 0.5); // 5 RWD at 0.1 USD
     near(portfolio.totals.wallet, 7);
     assert.equal(portfolio.unpricedCount, 1);
     assert.equal(portfolio.partial, false);
@@ -253,7 +274,7 @@ test('requests are sent a few at a time, and a failed one does not block the que
         inFlight--;
         return fetchJson(url);
     };
-    await loadPortfolio({fetchJson: counting, wallets: [WALLET], pactBase: PACT, algodBase: ALGOD});
+    await loadPortfolio({fetchJson: counting, wallets: [WALLET], pactBase: PACT, algodBase: ALGOD, now: NOW});
     assert.ok(peak > 1 && peak <= 4, `peak ${peak}`);
 });
 

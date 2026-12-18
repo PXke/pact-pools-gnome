@@ -8,17 +8,18 @@ Not affiliated with Pact.
 
 ## What it shows
 
-The total is **Wallet + Liquidity + Farms**, the same three parts as Pact's own portfolio page.
+The total is **Wallet + Liquidity + Farms + Rewards**, the same four parts as Pact's own portfolio page.
 
 - **Liquidity**: your share of each pool, with both token amounts, pool share, TVL, fee and APR. This covers constant-product, stableswap and weighted pools (through their LP tokens, including LP tokens staked in a farm) and concentrated-liquidity pools (decoded from the chain, earned fees included, marked in range or out of range).
 - **Farms**: your stake in Pact's farms, with the farm's APR.
+- **Rewards**: what each farm lets you claim right now, computed with the farm contract's own arithmetic up to the moment of the refresh.
 - **Wallet**: ALGO and tokens at Pact's prices. Holdings under $1 are added to the wallet total without a row of their own.
 
 Click a pool or farm in the menu to pin it to the top bar instead of the total. Privacy mode hides every amount in the top bar until you open the menu.
 
 ### What it does not count
 
-- **Pending farm rewards.** Pact's page lists them under "Rewards"; here they appear once you harvest them.
+- **Rewards left in Pact's old farms.** Those farms have all ended; rewards never claimed from them are not shown.
 - **Assets without a price.** They are counted ("N holdings unpriced") and left out of the total, as on Pact's page.
 - A concentrated-liquidity position counts as **in range** only when it has liquidity on the pool's active tick, and its APR is counted only then.
 

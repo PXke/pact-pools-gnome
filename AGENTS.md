@@ -24,7 +24,7 @@ A read-only GNOME Shell extension (GNOME 48-50) that shows a Pact.fi portfolio i
 - **Read-only, always.** Public addresses only: no keys, signing, transactions or wallet connection.
 - **Private.** No analytics and no hosts beyond the configured algod node and Pact API. Never put a real wallet address in code, tests, docs, commits, logs or reports. Nothing written to the log may contain an address or an amount: pass URLs through `redactUrl`, and log counts, not values.
 - **Light.** A refresh fetches only what the wallets need (the request budget is in the README). Use the API's filters; never download the whole pool list. The two farm lists have no filter, so they are fetched whole, and only when a wallet has a stake.
-- The total is Wallet + Liquidity + Farms, as on Pact's portfolio page. Never count an LP token under both wallet and liquidity.
+- The total is Wallet + Liquidity + Farms + Rewards, as on Pact's portfolio page. Rewards are computed per account and then summed; they earn nothing, so they stay out of the weighted APR. Never count an LP token under both wallet and liquidity.
 - **Empty is not "none found".** A failed request must not look like a zero balance: log it with `console.warn` and context, and mark the portfolio `partial`, or let the refresh fail and show as stale. No silent `catch`.
 - An asset without a price is counted as unpriced, never valued at 0 or guessed.
 
@@ -33,6 +33,8 @@ A read-only GNOME Shell extension (GNOME 48-50) that shows a Pact.fi portfolio i
 - `/pools` is paginated (`meta.page.nextCursor`, at most 500 rows a page) and lists about 3,900 pools. Filter it instead: `ids=` (pool ids), `protocol=` (for example `concentrated_liquidity`), `asset=`.
 - `/pools/by-lp?ids=` returns the pools whose LP token is among the given asset ids; its rows have no APR, so the full rows come from `/pools?ids=`.
 - `/farms` and `/factory-farms` return everything at once, without `meta.page`. `/farms` lists ended legacy farms (local state key `Staked`); live farms are in `/factory-farms` (key `staked`).
+- A factory farm keeps a reward index: `rewardsPerStake` in its global state (in the `state` of its `/factory-farms` row, which matched the chain when checked) and `staked`, `rewards`, `rewards_per_stake_paid` in each account's local state. Claimable units = `rewards + (index now - rewards_per_stake_paid) x staked / 1e10`, and the amount of output asset i is units x `outputWeights[i]`. "Index now" means releasing the rewards due since `lastUpdate` first, as the contract does on every call (`farmIndexesAt`). That function follows the accrual code of Pact's web app step by step, with the same integer divisions: change it only against that code.
+- On mainnet every factory farm has one input asset and no stake decay (`inputLossRate` 0); two pay two reward assets. The code values `inputs[0]` only.
 - Id lists are limited, and one id too many is an HTTP 400: 200 for `/pools/by-lp` and `/assets`, 100 for `/pools?ids=`. An `/assets` row without `usdPrice` has no price.
 - Pact ignores query parameters it does not know and then returns the unfiltered list, so check what a filter returned.
 - CLMM pools have no LP token. Their boxes hold 100 ticks of 10-byte integers: `itob(group)` = liquidity per tick, `"l" + itob(group)` = total shares, `"u" + public key + itob(group)` = one account's shares.

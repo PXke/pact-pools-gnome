@@ -15,6 +15,7 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {CancelledError, loadPortfolio} from './lib/loader.js';
 import {
+    formatFarmRewards,
     formatPct,
     formatTokenAmount,
     formatUsd,
@@ -261,6 +262,7 @@ export default class PactPoolsExtension extends Extension {
                 wallets,
                 pactBase,
                 algodBase,
+                now: Math.floor(Date.now() / 1000),
             });
             if (cancellable.is_cancelled() || !this._settings)
                 return;
@@ -520,8 +522,15 @@ export default class PactPoolsExtension extends Extension {
                 style_class: 'pact-pool-sub',
             }));
         }
+        const parts = [
+            `Wallet ${formatUsd(totals.wallet)}`,
+            `Liquidity ${formatUsd(totals.liquidity)}`,
+            `Farms ${formatUsd(totals.farms)}`,
+        ];
+        if (totals.rewards > 0)
+            parts.push(`Rewards ${formatUsd(totals.rewards)}`);
         vbox.add_child(new St.Label({
-            text: `Wallet ${formatUsd(totals.wallet)} · Liquidity ${formatUsd(totals.liquidity)} · Farms ${formatUsd(totals.farms)}`,
+            text: parts.join(' · '),
             style_class: 'pact-pool-sub',
         }));
         if (this._portfolio.unpricedCount > 0) {
@@ -601,6 +610,13 @@ export default class PactPoolsExtension extends Extension {
             text: compText,
             style_class: 'pact-pool-comp',
         }));
+
+        if (pos.rewards?.length > 0) {
+            vbox.add_child(new St.Label({
+                text: formatFarmRewards(pos.rewards),
+                style_class: 'pact-pool-sub',
+            }));
+        }
 
         // Pool share / TVL / staked metadata line (liquidity only)
         if (pos.kind === 'liquidity') {

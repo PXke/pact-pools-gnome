@@ -12,6 +12,8 @@ import {
     computePortfolio,
     decodeClmmPosition,
     decodeGlobalState,
+    factoryFarmHolding,
+    formatFarmRewards,
     formatTokenAmount,
     formatUsd,
     isValidAlgorandAddress,
@@ -21,7 +23,7 @@ import {
     resolvePanelDisplay,
     sha512_256,
 } from '../lib/pact.js';
-import {CLMM_STATE, FLIP, algorandAddress, clmmBox} from './helpers.mjs';
+import {CLMM_STATE, FLIP, algorandAddress, clmmBox, farmState} from './helpers.mjs';
 
 const VALID_ADDR_1 = algorandAddress(new Uint8Array(32));
 const VALID_ADDR_2 = algorandAddress(new Uint8Array(32).fill(7));
@@ -291,14 +293,116 @@ const LP_POOL = {
     tvlUsd: 1000,
     aprFraction: 0.05,
 };
+const REWARD_ASSET = {assetId: '950', symbol: 'RWD', decimals: 6};
 const FACTORY_FARMS = [
-    {farmId: '801', name: 'ALGO / USDC', aprFraction: 0.3, inputs: [{assetId: '700', symbol: 'LP', decimals: 6}]},
-    {farmId: '802', name: 'TOK farm', aprFraction: 0.1, inputs: [{assetId: '900', symbol: 'TOK', decimals: 6}]},
+    {
+        farmId: '801',
+        name: 'ALGO / USDC',
+        aprFraction: 0.3,
+        inputs: [{assetId: '700', symbol: 'LP', decimals: 6}],
+        outputs: [REWARD_ASSET],
+        state: farmState(),
+    },
+    {
+        farmId: '802',
+        name: 'TOK farm',
+        aprFraction: 0.1,
+        inputs: [{assetId: '900', symbol: 'TOK', decimals: 6}],
+        outputs: [REWARD_ASSET],
+        state: farmState({inputAssets: ['900']}),
+    },
 ];
+// After every lastUpdate and paidUntil of farmState.
+const NOW = 5000;
 
-function factoryStake(appId, uint) {
-    return {id: appId, 'key-value': [{key: 'c3Rha2Vk', value: {type: 2, uint}}]};
+// Local state of one account in a factory farm. rewards: units already credited; paid: the farm's index at that moment.
+function factoryStake(appId, uint, {rewards = 0, paid = 0} = {}) {
+    const entry = (name, value) => ({key: Buffer.from(name).toString('base64'), value: {type: 2, uint: value}});
+    return {
+        id: appId,
+        'key-value': [entry('staked', uint), entry('rewards', rewards), entry('rewards_per_stake_paid', paid)],
+    };
 }
+
+test('a factory farm releases its rewards over time, within its rate limit, and splits them by output weight', () => {
+    // 500,000 reward units left for the 1,000 seconds up to the end; 1,000 units staked in total.
+    const state = farmState({
+        outputAssets: ['950', '951'],
+        outputWeights: ['100', '3'],
+        totalRewards: '500000',
+        endTime: '3000',
+        paidUntil: '3000',
+    });
+    const account = {staked: 100n, rewards: 7n, rewardsPerStakePaid: 0n};
+    const pending = (farmStateAtTest, now, accountState = account) =>
+        factoryFarmHolding({state: farmStateAtTest}, accountState, now).pendingRaw.map(p => p.raw);
+
+    // Nothing new at the last update: only what was already credited.
+    assert.deepEqual(pending(state, 2000), [700n, 21n]);
+    // Half-way: 250,000 units released, a tenth of them for this account.
+    assert.deepEqual(pending(state, 2500), [2500700n, 75021n]);
+    // After the end nothing more is released.
+    assert.deepEqual(pending(state, 9999), [5000700n, 150021n]);
+    // A maximum rate per staked unit slows the release: 100,000 units in the same 500 seconds.
+    assert.deepEqual(pending({...state, maxRate: '2000000000000000'}, 2500), [1000700n, 30021n]);
+    // An account that already took its share of the index gets only the difference.
+    assert.deepEqual(
+        pending(state, 2500, {...account, rewardsPerStakePaid: 1500000000000n}),
+        [1000700n, 30021n]
+    );
+    // A farm state older than the account state never produces a negative amount.
+    assert.deepEqual(pending(state, 2000, {...account, rewardsPerStakePaid: 99n}), [700n, 21n]);
+});
+
+test('a farm that decays its stakes reports the stake that is left', () => {
+    // Half of the stake is lost each second; two seconds have passed.
+    const state = farmState({
+        totalRewards: '500000',
+        endTime: '3000',
+        paidUntil: '3000',
+        inputLossRate: '500000000000',
+    });
+    const holding = factoryFarmHolding({state}, {staked: 100n, rewards: 0n, rewardsPerStakePaid: 0n}, 2002);
+    assert.equal(holding.stakedRaw, 25n);
+});
+
+test('farm rewards are computed per account, valued at the reward price and added to the total', () => {
+    // The index stands at 3 reward units per staked unit (scaled by 1e10).
+    const farm = {
+        ...FACTORY_FARMS[0],
+        outputs: [REWARD_ASSET, {assetId: '951', symbol: 'NOPRICE', decimals: 0}],
+        state: farmState({outputAssets: ['950', '951'], outputWeights: ['2', '1'], rewardsPerStake: '30000000000'}),
+    };
+    const accounts = [
+        // 1 LP since index 0: 3,000,000 units, plus 500,000 credited earlier.
+        {amount: 0, assets: [], 'apps-local-state': [factoryStake(801, 1000000, {rewards: 500000})]},
+        // 1 LP since index 2: 1,000,000 units.
+        {amount: 0, assets: [], 'apps-local-state': [factoryStake(801, 1000000, {paid: 20000000000})]},
+    ];
+    assert.ok(assetIdsToPrice({accounts, pools: [LP_POOL], factoryFarms: [farm]}).includes('950'));
+
+    const portfolio = computePortfolio({
+        accounts,
+        pools: [LP_POOL],
+        factoryFarms: [farm],
+        assetRows: [{assetId: '950', decimals: 6, symbol: 'RWD', usdPrice: 0.5}],
+        now: NOW,
+    });
+    const position = portfolio.positions.find(p => p.poolId === '801');
+    // 4,500,000 units: 9 RWD (weight 2, 6 decimals) worth 4.5 USD, and 4,500,000 NOPRICE without a price.
+    assert.deepEqual(position.rewards, [
+        {symbol: 'RWD', amount: 9, usdValue: 4.5},
+        {symbol: 'NOPRICE', amount: 4500000, usdValue: null},
+    ]);
+    assert.equal(formatFarmRewards(position.rewards), 'To claim: 9 RWD + 4,500,000 NOPRICE');
+    assert.equal(formatFarmRewards(position.rewards.slice(0, 1)), 'To claim: 9 RWD ($4.50)');
+    assert.equal(portfolio.totals.rewards, 4.5);
+    assert.equal(portfolio.totals.farms, 1000);
+    assert.equal(portfolio.totals.all, 1004.5);
+    assert.equal(portfolio.unpricedCount, 1);
+    // Rewards do not earn: the APR is the farm's own.
+    assert.ok(Math.abs(portfolio.weightedApr - 0.3) < 1e-9);
+});
 
 test('factory farm stakes are valued by LP token price or by token price and summed across wallets', () => {
     const accounts = [
@@ -310,6 +414,7 @@ test('factory farm stakes are valued by LP token price or by token price and sum
         pools: [LP_POOL],
         factoryFarms: FACTORY_FARMS,
         assetRows: [{assetId: '900', decimals: 6, symbol: 'TOK', usdPrice: 2.5}],
+        now: NOW,
     });
     const lpFarm = portfolio.positions.find(p => p.poolId === '801');
     const tokFarm = portfolio.positions.find(p => p.poolId === '802');
@@ -329,6 +434,7 @@ test('factory farm rows with no price are counted as unpriced, not valued at zer
         pools: [],
         factoryFarms: [FACTORY_FARMS[1]],
         assetRows: [],
+        now: NOW,
     });
     assert.equal(portfolio.positions.length, 0);
     assert.equal(portfolio.unpricedCount, 1);
@@ -353,7 +459,7 @@ test('wallet holdings exclude pool LP tokens and unpriced assets, fold dust, and
     ];
     assert.deepEqual(
         assetIdsToPrice({accounts, pools: [LP_POOL], factoryFarms: FACTORY_FARMS}).sort(),
-        ['0', '555', '666', '900']
+        ['0', '555', '666', '900', '950']
     );
 
     const portfolio = computePortfolio({accounts, pools: [LP_POOL], factoryFarms: [], assetRows});
@@ -382,6 +488,7 @@ test('totals add wallet, liquidity and farm values and APR weights only earning 
         factoryFarms: [FACTORY_FARMS[0]],
         assetRows: [{assetId: '0', decimals: 6, symbol: 'ALGO', usdPrice: 0.5}],
         partial: true,
+        now: NOW,
     });
     assert.equal(portfolio.totals.liquidity, 500);
     assert.equal(portfolio.totals.farms, 500);
