@@ -296,7 +296,7 @@ export default class PactPoolsExtension extends Extension {
     }
 
     _renderPanel() {
-        if (!this._titleLabel || !this._valueLabel || !this._aprLabel)
+        if (!this._settings)
             return;
 
         const wallets = this._getWallets();
@@ -371,7 +371,7 @@ export default class PactPoolsExtension extends Extension {
     }
 
     _renderMenu() {
-        if (!this._button)
+        if (!this._settings)
             return;
         const menu = this._button.menu;
         menu.removeAll();

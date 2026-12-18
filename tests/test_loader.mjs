@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import {CancelledError, fetchAllPages, loadPortfolio} from '../lib/loader.js';
+import {CancelledError, fetchAllPages, limitConcurrency, loadPortfolio} from '../lib/loader.js';
 import {
     addressToPublicKey,
     base64ToBytes,
@@ -74,6 +74,8 @@ function chainAndApi() {
         ],
         lpPool,
         clmmPool,
+        morePools: [],
+        clmmListExtra: [],
         assets: [
             {assetId: '0', symbol: 'ALGO', decimals: 6, usdPrice: 0.5},
             {assetId: '900', symbol: 'TOK', decimals: 6, usdPrice: 2},
@@ -96,16 +98,23 @@ function fakeFetch(world, {fail = () => false, ignorePrefix = false} = {}) {
             throw new Error(`HTTP 500 from ${url.pathname}`);
         const ids = (url.searchParams.get('ids') || '').split(',');
         const path = url.pathname;
+        // The id limits of the real API, which answers HTTP 400 beyond them.
+        if (ids.length > (path === '/api/v1/pools' ? 100 : 200))
+            throw new Error(`HTTP 400 from ${path}: too many ids`);
         if (path === `/v2/accounts/${WALLET}`)
             return world.account;
         if (path === '/api/v1/factory-farms')
             return {data: world.factoryFarms};
-        if (path === '/api/v1/pools/by-lp')
-            return {data: ids.includes('700') ? [{poolId: '500', lpToken: world.lpPool.lpToken}] : []};
+        if (path === '/api/v1/pools/by-lp') {
+            const rows = [world.lpPool, ...world.morePools].filter(pool => ids.includes(pool.lpToken.assetId));
+            return {data: rows.map(({poolId, lpToken}) => ({poolId, lpToken}))};
+        }
         if (path === '/api/v1/pools' && url.searchParams.get('protocol') === 'concentrated_liquidity')
-            return {data: [world.clmmPool], meta: {page: {hasMore: false}}};
-        if (path === '/api/v1/pools')
-            return {data: ids.includes('500') ? [world.lpPool] : [], meta: {page: {hasMore: false}}};
+            return {data: [world.clmmPool, ...world.clmmListExtra], meta: {page: {hasMore: false}}};
+        if (path === '/api/v1/pools') {
+            const rows = [world.lpPool, ...world.morePools].filter(pool => ids.includes(pool.poolId));
+            return {data: rows, meta: {page: {hasMore: false}}};
+        }
         if (path === '/api/v1/assets')
             return {data: world.assets.filter(row => ids.includes(row.assetId))};
         if (path === `/v2/applications/${CLMM_POOL_ID}/boxes`) {
@@ -187,6 +196,65 @@ test('position boxes of other accounts are ignored when a node does not filter b
     const {fetchJson} = fakeFetch(chainAndApi(), {ignorePrefix: true});
     const portfolio = await load(fetchJson);
     near(byId(portfolio)[CLMM_POOL_ID].share, CLMM_SHARE);
+});
+
+test('id lists are split to the limits of the Pact API', async () => {
+    // 250 more LP tokens in the wallet, each worth 1 USD: more than one request of asset ids and of pool ids.
+    const world = chainAndApi();
+    for (let i = 0; i < 250; i++) {
+        const assetId = String(10_000 + i);
+        world.account.assets.push({'asset-id': Number(assetId), amount: 1_000_000});
+        world.morePools.push({
+            ...world.lpPool,
+            poolId: String(20_000 + i),
+            lpToken: {assetId, symbol: 'LP', decimals: 6},
+            totalLpSupply: '1000000',
+            tvlUsd: 1,
+        });
+    }
+    const portfolio = await load(fakeFetch(world).fetchJson);
+    assert.equal(portfolio.partial, false);
+    near(portfolio.totals.liquidity, 250 + 500 + 5000 * CLMM_SHARE);
+});
+
+test('a pool list that ignores the protocol filter does not turn every pool into a CLMM lookup', async () => {
+    const world = chainAndApi();
+    world.clmmListExtra.push({...world.lpPool, poolId: '777'});
+    const {fetchJson, requests} = fakeFetch(world);
+    const portfolio = await load(fetchJson);
+    assert.equal(portfolio.partial, false);
+    assert.ok(!requests.some(url => url.includes('/applications/777')));
+});
+
+test('requests are sent a few at a time, and a failed one does not block the queue', async () => {
+    let inFlight = 0;
+    let peak = 0;
+    const slow = async value => {
+        peak = Math.max(peak, ++inFlight);
+        await new Promise(resolve => setTimeout(resolve, 1));
+        inFlight--;
+        if (value === 3)
+            throw new Error('failed');
+        return value * 2;
+    };
+    const limited = limitConcurrency(slow, 2);
+    const results = await Promise.allSettled([1, 2, 3, 4, 5].map(value => limited(value)));
+    assert.equal(peak, 2);
+    assert.deepEqual(results.map(result => result.value ?? result.reason.message), [2, 4, 'failed', 8, 10]);
+
+    // Two wallets and several CLMM pools: the loader itself never exceeds its limit.
+    const world = chainAndApi();
+    const {fetchJson} = fakeFetch(world);
+    inFlight = 0;
+    peak = 0;
+    const counting = async url => {
+        peak = Math.max(peak, ++inFlight);
+        await new Promise(resolve => setTimeout(resolve, 1));
+        inFlight--;
+        return fetchJson(url);
+    };
+    await loadPortfolio({fetchJson: counting, wallets: [WALLET], pactBase: PACT, algodBase: ALGOD});
+    assert.ok(peak > 1 && peak <= 4, `peak ${peak}`);
 });
 
 test('fetchAllPages follows cursors and refuses a list that never ends', async () => {

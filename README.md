@@ -35,7 +35,7 @@ The extension has no analytics and stores nothing but its settings. On every ref
 
 Both also see your IP address. To keep your addresses from a third party, point the algod setting at your own node.
 
-A refresh makes about 50 small requests per address (around 250 KB in total): one per Pact concentrated-liquidity pool to look for a position, plus a handful for balances, pools, farms and prices. The default interval is 5 minutes.
+A refresh makes about 50 small requests per address (around 250 KB in total): one per Pact concentrated-liquidity pool to look for a position, plus a handful for balances, pools, farms and prices. They are sent four at a time, so a refresh takes two to four seconds. The default interval is 5 minutes.
 
 Your portfolio value is never written to the system log, and error messages have addresses removed.
 
