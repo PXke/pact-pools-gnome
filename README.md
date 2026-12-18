@@ -14,6 +14,7 @@ The total is **Wallet + Liquidity + Farms + Rewards**, the same four parts as Pa
 
 - **Liquidity**: your share of each pool, with both token amounts, pool share, TVL, fee and APR. This covers constant-product, stableswap and weighted pools (through their LP tokens, including LP tokens staked in a farm) and concentrated-liquidity pools (decoded from the chain, earned fees included).
 - **Concentrated-liquidity range**: the lowest and highest price at which your position has liquidity, and the current price. A small bar shows where the price sits against the range, and the row says how far the price must move to leave it (or to come back). The bar and that distance are shown when your liquidity forms one unbroken range. When the position leaves its range it stops earning: the row and the top bar turn amber, and you get one notification (it can be turned off).
+- **Fees earned** (optional, off by default): for each concentrated-liquidity position, the swap fees earned by the liquidity you still hold since you opened it, at today's prices. It comes from Pact's record of your deposits, so turning it on in Preferences sends your address to the Pact API, which otherwise never receives it. One more request per address.
 - **Farms**: your stake in Pact's farms, with the farm's APR.
 - **Rewards**: what each farm lets you claim right now, computed with Pact's own arithmetic up to the moment of the refresh. This includes rewards never claimed from Pact's old, ended farms.
 - **Token logos** next to the pairs and holdings, for the most used tokens. They can be turned off in Preferences.
@@ -43,7 +44,7 @@ The extension has no analytics. Besides its settings it stores one thing, in the
 | Service | Default | What it receives |
 | --- | --- | --- |
 | Algorand node (algod) | `mainnet-api.algonode.cloud` | Your public addresses, to read balances and positions. |
-| Pact API | `app.pact.fi/api/v1` | The ids of the assets you hold and the pools you are in, to get pool data and prices. Not your addresses. |
+| Pact API | `app.pact.fi/api/v1` | The ids of the assets you hold and the pools you are in, to get pool data and prices. Not your addresses, unless you turn on "Show the fees earned" (off by default): Pact then receives the addresses that have a concentrated-liquidity position. |
 
 Both also see your IP address. To keep your addresses from a third party, point the algod setting at your own node.
 

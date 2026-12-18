@@ -60,6 +60,11 @@
       <summary>Remind to claim rewards</summary>
       <description>Show a notification when the rewards to claim are worth this many dollars. 0 turns the reminder off.</description>
     </key>
+    <key name="fees-from-pact" type="b">
+      <default>false</default>
+      <summary>Show the fees earned</summary>
+      <description>Ask the Pact API for the deposit records of the wallets with a concentrated-liquidity position, to show the fees each position has earned since it was opened. This sends those wallet addresses to the Pact API.</description>
+    </key>
     <key name="value-history" type="(sa(dd))">
       <default>('', [])</default>
       <summary>Recent portfolio totals</summary>

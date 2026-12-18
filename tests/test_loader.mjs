@@ -102,6 +102,13 @@ function chainAndApi() {
         ],
         userBox,
         boxes,
+        // Pact's deposit records: 5760 of the 6400 units of liquidity held on tick 5 were deposited, so the
+        // other tenth is fees; tick 7 holds what was deposited.
+        basis: [{
+            poolId: CLMM_POOL_ID,
+            firstAt: 1_700_000_000_500,
+            principal: [{tickLower: 5, tickUpper: 6, liquidity: '5760'}, {tickLower: 7, tickUpper: 8, liquidity: '2560'}],
+        }],
         // A second account's position box in the same pool.
         foreignBox: positionBoxName(new Uint8Array(32).fill(7), 0),
     };
@@ -140,6 +147,8 @@ function fakeFetch(world, {fail = () => false, ignorePrefix = false} = {}) {
         }
         if (path === '/api/v1/assets')
             return {data: world.assets.filter(row => ids.includes(row.assetId))};
+        if (path === '/api/v1/clamm-pools/basis' && url.searchParams.get('sender') === WALLET)
+            return {data: {basis: world.basis}};
         if (path === `/v2/applications/${CLMM_POOL_ID}/boxes`) {
             const prefix = url.searchParams.get('prefix').replace('b64:', '');
             const names = [world.userBox, world.foreignBox];
@@ -318,4 +327,26 @@ test('fetchAllPages follows cursors and refuses a list that never ends', async (
     const endless = async () => ({data: [1], meta: {page: {hasMore: true, nextCursor: 'again'}}});
     await assert.rejects(fetchAllPages(endless, 'https://pact.test/list?x=1'), /more than 50 pages/);
     await assert.rejects(fetchAllPages(async () => ({}), 'https://pact.test/list?x=1'), /unexpected list response/);
+});
+
+test('fees earned come from Pact\'s deposit records, and the address goes to Pact only when asked', async () => {
+    const withFees = fetchJson => loadPortfolio({fetchJson, wallets: [WALLET], pactBase: PACT, algodBase: ALGOD, now: NOW, feesFromPact: true});
+    const asked = fakeFetch(chainAndApi());
+    const position = byId(await withFees(asked.fetchJson))[CLMM_POOL_ID];
+    // Tick 5 holds 100 of the position's 110 units of token A, and a tenth of it is fees.
+    near(position.feesUsd, 5000 * CLMM_SHARE * 10 / 110);
+    assert.equal(position.feesSince, 1_700_000_000);
+    assert.equal(asked.requests.filter(url => url.includes(WALLET) && url.startsWith(PACT)).length, 1);
+
+    const notAsked = fakeFetch(chainAndApi());
+    assert.equal(byId(await load(notAsked.fetchJson))[CLMM_POOL_ID].feesUsd, undefined);
+    assert.equal(notAsked.requests.some(url => url.includes(WALLET) && url.startsWith(PACT)), false);
+
+    // Records that cannot be read, or that do not cover a held tick, give no figure and nothing else changes.
+    const failing = await withFees(fakeFetch(chainAndApi(), {fail: url => url.pathname.endsWith('/basis')}).fetchJson);
+    assert.equal(byId(failing)[CLMM_POOL_ID].feesUsd, undefined);
+    assert.equal(failing.partial, false);
+    const world = chainAndApi();
+    world.basis[0].principal.pop();
+    assert.equal(byId(await withFees(fakeFetch(world).fetchJson))[CLMM_POOL_ID].feesUsd, undefined);
 });

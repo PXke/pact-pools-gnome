@@ -200,6 +200,13 @@ export default class PactPoolsPreferences extends ExtensionPreferences {
         settings.bind('notify-out-of-range', rangeRow, 'active', Gio.SettingsBindFlags.DEFAULT);
         displayGroup.add(rangeRow);
 
+        const feesRow = new Adw.SwitchRow({
+            title: _('Show the fees earned'),
+            subtitle: _('For concentrated-liquidity positions, since they were opened. This sends your wallet addresses to the Pact API, which otherwise never receives them'),
+        });
+        settings.bind('fees-from-pact', feesRow, 'active', Gio.SettingsBindFlags.DEFAULT);
+        displayGroup.add(feesRow);
+
         const edgeRow = new Adw.SpinRow({
             title: _('Alert before a position leaves its range (%)'),
             subtitle: _('A notification when a price move this small would take it out of range; 0 for none'),

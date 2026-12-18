@@ -292,6 +292,10 @@ export default class PactPoolsExtension extends Extension {
         this._settingsIds.push(
             this._settings.connect('changed::refresh-interval-minutes', onIntervalChange)
         );
+        // The same wallets and services, read again with or without the deposit records.
+        this._settingsIds.push(
+            this._settings.connect('changed::fees-from-pact', () => this._refresh('settings'))
+        );
     }
 
     _connectNetwork() {
@@ -401,6 +405,7 @@ export default class PactPoolsExtension extends Extension {
                 pactBase,
                 algodBase,
                 now: Math.floor(Date.now() / 1000),
+                feesFromPact: this._settings.get_boolean('fees-from-pact'),
             });
             if (cancellable.is_cancelled() || !this._settings)
                 return;
@@ -1072,6 +1077,16 @@ export default class PactPoolsExtension extends Extension {
         if (pos.rewards?.length > 0) {
             vbox.add_child(new St.Label({
                 text: formatFarmRewards(pos.rewards, _),
+                style_class: 'pact-pool-sub',
+            }));
+        }
+
+        if (pos.feesUsd !== undefined) {
+            vbox.add_child(new St.Label({
+                text: fill(_('Fees earned: {amount} since {date}'), {
+                    amount: formatUsd(pos.feesUsd, {cents: true}),
+                    date: GLib.DateTime.new_from_unix_local(pos.feesSince).format('%e %b %Y').trim(),
+                }),
                 style_class: 'pact-pool-sub',
             }));
         }

@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Pact Pools Tracker\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-18 19:17+0100\n"
+"POT-Creation-Date: 2026-12-18 19:39+0100\n"
 "PO-Revision-Date: 2026-12-18 13:43+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -55,12 +55,12 @@ msgstr "↑ {distance} % pour y revenir"
 msgid "↓ {distance}% to re-enter"
 msgstr "↓ {distance} % pour y revenir"
 
-#: extension.js:415
+#: extension.js:420
 #, no-javascript-format
 msgid "Pact: {pools} out of range"
 msgstr "Pact : {pools} hors de la fourchette"
 
-#: extension.js:416
+#: extension.js:421
 #, no-javascript-format
 msgid ""
 "The position has stopped earning trading fees until the price returns to its "
@@ -69,191 +69,198 @@ msgstr ""
 "La position ne perçoit plus de frais d’échange tant que le prix n’est pas "
 "revenu dans sa fourchette."
 
-#: extension.js:423
+#: extension.js:428
 #, no-javascript-format
 msgid "Pact: {pools} close to the edge of its range"
 msgstr "Pact : {pools} près du bord de sa fourchette"
 
-#: extension.js:426
+#: extension.js:431
 #, no-javascript-format
 msgid ""
 "A price move of {percent}% or less would take the position out of range, "
 "where it stops earning."
-msgstr "Une variation du prix de {percent} % ou moins ferait sortir la position de sa fourchette, où elle ne rapporte plus."
+msgstr ""
+"Une variation du prix de {percent} % ou moins ferait sortir la position de "
+"sa fourchette, où elle ne rapporte plus."
 
-#: extension.js:435
+#: extension.js:440
 #, no-javascript-format
 msgid "Pact: rewards to claim"
 msgstr "Pact : récompenses à réclamer"
 
-#: extension.js:436
+#: extension.js:441
 #, no-javascript-format
 msgid "Your farm rewards are now worth more than {amount}."
 msgstr "Vos récompenses de fermes valent maintenant plus de {amount}."
 
-#: extension.js:585
+#: extension.js:590
 #, no-javascript-format
 msgid "Set wallet"
 msgstr "Ajouter une adresse"
 
-#: extension.js:595
+#: extension.js:600
 #, no-javascript-format
 msgid "Error"
 msgstr "Erreur"
 
-#: extension.js:649
+#: extension.js:654
 #, no-javascript-format
 msgid "Add your Algorand address in Preferences to track Pact.fi pools."
 msgstr ""
 "Ajoutez votre adresse Algorand dans les préférences pour suivre vos pools "
 "Pact.fi."
 
-#: extension.js:655
+#: extension.js:660
 #, no-javascript-format
 msgid "Open Preferences"
 msgstr "Ouvrir les préférences"
 
-#: extension.js:667
+#: extension.js:672
 #, no-javascript-format
 msgid "Fetch failed: {error}"
 msgstr "Échec du chargement : {error}"
 
-#: extension.js:668
+#: extension.js:673
 #, no-javascript-format
 msgid "Loading Pact pools…"
 msgstr "Chargement des pools Pact…"
 
-#: extension.js:676
+#: extension.js:681
 #, no-javascript-format
 msgid "Click a pool or farm to pin it in the top bar · partial total"
 msgstr ""
 "Cliquez sur un pool ou une ferme pour l’épingler dans la barre · total "
 "partiel"
 
-#: extension.js:677
+#: extension.js:682
 #, no-javascript-format
 msgid "Click a pool or farm to pin it in the top bar"
 msgstr "Cliquez sur un pool ou une ferme pour l’épingler dans la barre"
 
-#: extension.js:688
+#: extension.js:693
 #, no-javascript-format
 msgid "No Pact.fi positions found for configured wallet(s)."
 msgstr "Aucune position Pact.fi trouvée pour les adresses configurées."
 
-#: extension.js:712
+#: extension.js:717
 #, no-javascript-format
 msgid "{count} holding under {limit} · {value}"
 msgid_plural "{count} holdings under {limit} · {value}"
 msgstr[0] "{count} avoir sous {limit} · {value}"
 msgstr[1] "{count} avoirs sous {limit} · {value}"
 
-#: extension.js:728
+#: extension.js:733
 #, no-javascript-format
 msgid "Updated {time}"
 msgstr "Mis à jour à {time}"
 
-#: extension.js:731
+#: extension.js:736
 #, no-javascript-format
 msgid "{count} pool"
 msgid_plural "{count} pools"
 msgstr[0] "{count} pool"
 msgstr[1] "{count} pools"
 
-#: extension.js:735
+#: extension.js:740
 #, no-javascript-format
 msgid "{count} holding unpriced"
 msgid_plural "{count} holdings unpriced"
 msgstr[0] "{count} avoir sans prix"
 msgstr[1] "{count} avoirs sans prix"
 
-#: extension.js:740
+#: extension.js:745
 #, no-javascript-format
 msgid "{count} wallet"
 msgid_plural "{count} wallets"
 msgstr[0] "{count} adresse"
 msgstr[1] "{count} adresses"
 
-#: extension.js:742
+#: extension.js:747
 #, no-javascript-format
 msgid "stale"
 msgstr "données anciennes"
 
-#: extension.js:744
+#: extension.js:749
 #, no-javascript-format
 msgid "amounts scaled, not real"
 msgstr "montants modifiés, non réels"
 
-#: extension.js:755
+#: extension.js:760
 #, no-javascript-format
 msgid "Hide amounts in top bar"
 msgstr "Masquer les montants dans la barre"
 
-#: extension.js:764
+#: extension.js:769
 #, no-javascript-format
 msgid "Scale amounts for a screenshot"
 msgstr "Modifier les montants pour une capture d’écran"
 
-#: extension.js:771
+#: extension.js:776
 #, no-javascript-format
 msgid "Refresh now"
 msgstr "Actualiser"
 
-#: extension.js:772
+#: extension.js:777
 #, no-javascript-format
 msgid "Preferences"
 msgstr "Préférences"
 
-#: extension.js:798
+#: extension.js:803
 #, no-javascript-format
 msgid "Total Portfolio"
 msgstr "Valeur totale"
 
-#: extension.js:873
+#: extension.js:878
 #, no-javascript-format
 msgid "a day"
 msgstr "par jour"
 
-#: extension.js:909
+#: extension.js:914
 #, no-javascript-format
 msgid "{apr} APR on pools and farms"
 msgstr "{apr} de rendement annuel sur pools et fermes"
 
-#: extension.js:1012
+#: extension.js:1017
 #, no-javascript-format
 msgid "{apr} APR"
 msgstr "{apr} par an"
 
-#: extension.js:1014
+#: extension.js:1019
 #, no-javascript-format
 msgid "Not earning"
 msgstr "Sans rendement"
 
-#: extension.js:1032
+#: extension.js:1037
 #, no-javascript-format
 msgid "{low} – {high} {quote}/{base} · now {now}"
 msgstr "{low} – {high} {quote}/{base} · actuellement {now}"
 
-#: extension.js:1084
+#: extension.js:1086
+#, no-javascript-format
+msgid "Fees earned: {amount} since {date}"
+msgstr "Frais gagnés : {amount} depuis le {date}"
+
+#: extension.js:1099
 #, no-javascript-format
 msgid "{share}% of pool"
 msgstr "{share} % du pool"
 
-#: extension.js:1090
+#: extension.js:1105
 #, no-javascript-format
 msgid "in range"
 msgstr "dans la fourchette"
 
-#: extension.js:1090
+#: extension.js:1105
 #, no-javascript-format
 msgid "out of range"
 msgstr "hors de la fourchette"
 
-#: extension.js:1102
+#: extension.js:1117
 #, no-javascript-format
 msgid "staked in farm"
 msgstr "déposé en ferme"
 
-#: extension.js:1102
+#: extension.js:1117
 #, no-javascript-format
 msgid "incl. farm stake"
 msgstr "dépôt en ferme inclus"
@@ -424,33 +431,49 @@ msgstr ""
 
 #: prefs.js:204
 #, no-javascript-format
-msgid "Alert before a position leaves its range (%)"
-msgstr "Alerte avant qu’une position sorte de sa fourchette (%)"
+msgid "Show the fees earned"
+msgstr "Afficher les frais gagnés"
 
 #: prefs.js:205
 #, no-javascript-format
 msgid ""
+"For concentrated-liquidity positions, since they were opened. This sends "
+"your wallet addresses to the Pact API, which otherwise never receives them"
+msgstr "Pour les positions de liquidité concentrée, depuis leur ouverture. Cela envoie vos adresses à l’API de Pact, qui ne les reçoit jamais autrement"
+
+#: prefs.js:211
+#, no-javascript-format
+msgid "Alert before a position leaves its range (%)"
+msgstr "Alerte avant qu’une position sorte de sa fourchette (%)"
+
+#: prefs.js:212
+#, no-javascript-format
+msgid ""
 "A notification when a price move this small would take it out of range; 0 "
 "for none"
-msgstr "Une notification quand une variation de prix aussi petite la ferait sortir ; 0 pour aucune"
+msgstr ""
+"Une notification quand une variation de prix aussi petite la ferait sortir ; "
+"0 pour aucune"
 
-#: prefs.js:219
+#: prefs.js:226
 #, no-javascript-format
 msgid "Remind me to claim rewards (USD)"
 msgstr "Rappel pour réclamer les récompenses (USD)"
 
-#: prefs.js:220
+#: prefs.js:227
 #, no-javascript-format
 msgid ""
 "A notification when the rewards to claim are worth this much; 0 for none"
-msgstr "Une notification quand les récompenses à réclamer valent ce montant ; 0 pour aucune"
+msgstr ""
+"Une notification quand les récompenses à réclamer valent ce montant ; 0 pour "
+"aucune"
 
-#: prefs.js:233
+#: prefs.js:240
 #, no-javascript-format
 msgid "Stored hourly totals"
 msgstr "Totaux horaires enregistrés"
 
-#: prefs.js:234
+#: prefs.js:241
 #, no-javascript-format
 msgid ""
 "Up to two days of portfolio totals are kept to show the change over a day"
@@ -458,32 +481,32 @@ msgstr ""
 "Jusqu’à deux jours de totaux du portefeuille sont conservés pour afficher la "
 "variation sur un jour"
 
-#: prefs.js:237
+#: prefs.js:244
 #, no-javascript-format
 msgid "Clear"
 msgstr "Effacer"
 
-#: prefs.js:245
+#: prefs.js:252
 #, no-javascript-format
 msgid "Top-bar pinned target"
 msgstr "Élément épinglé dans la barre"
 
-#: prefs.js:246 prefs.js:255
+#: prefs.js:253 prefs.js:262
 #, no-javascript-format
 msgid "Current: {target}"
 msgstr "Actuel : {target}"
 
-#: prefs.js:249
+#: prefs.js:256
 #, no-javascript-format
 msgid "Reset to Total"
 msgstr "Revenir au total"
 
-#: prefs.js:262
+#: prefs.js:269
 #, no-javascript-format
 msgid "API Endpoints (Advanced)"
 msgstr "Points d’accès API (avancé)"
 
-#: prefs.js:263
+#: prefs.js:270
 #, no-javascript-format
 msgid ""
 "Change these to use your own Algorand node. Your addresses are sent to the "
@@ -492,12 +515,12 @@ msgstr ""
 "Modifiez-les pour utiliser votre propre nœud Algorand. Vos adresses sont "
 "envoyées au nœud algod."
 
-#: prefs.js:268
+#: prefs.js:275
 #, no-javascript-format
 msgid "Algod REST URL"
 msgstr "URL REST d’algod"
 
-#: prefs.js:268
+#: prefs.js:275
 #, no-javascript-format
 msgid "Pact API v1 URL"
 msgstr "URL de l’API Pact v1"
@@ -521,6 +544,6 @@ msgstr "À réclamer : {rewards}"
 msgid "Old farm"
 msgstr "Ancienne ferme"
 
-#: lib/pact.js:1323
+#: lib/pact.js:1365
 msgid "{change} in {hours} h"
 msgstr "{change} en {hours} h"
