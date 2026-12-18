@@ -675,33 +675,46 @@ export default class PactPoolsExtension extends Extension {
         const totals = this._portfolio.totals;
         const shares = portfolioShares(totals);
         if (shares.length > 0) {
-            vbox.add_child(drawnBar('pact-parts-bar', (cr, width, height) => {
-                // One round-ended bar, cut into the parts by 2 px gaps.
-                roundedSpan(cr, width, height, 0, 1);
-                cr.clip();
-                let from = 0;
+            // The parts of the total: a ring, and beside it one line per part with its amount and share.
+            const parts = new St.BoxLayout({style_class: 'pact-parts', x_expand: true});
+            parts.add_child(drawnBar('pact-parts-ring', (cr, width, height) => {
+                const thickness = 9;
+                const radius = (Math.min(width, height) - thickness) / 2;
+                // With one part the ring is whole; otherwise a small gap separates the parts.
+                const gap = shares.length > 1 ? 0.07 : 0;
+                cr.setLineWidth(thickness);
+                let from = -Math.PI / 2;
                 for (const part of shares) {
+                    const sweep = part.share * 2 * Math.PI;
                     setColor(cr, PART_COLORS[part.key]);
-                    cr.rectangle(from * width, 0, Math.max(0, part.share * width - 2), height);
-                    cr.fill();
-                    from += part.share;
+                    cr.arc(width / 2, height / 2, radius, from + gap / 2, from + Math.max(gap / 2 + 0.01, sweep - gap / 2));
+                    cr.stroke();
+                    from += sweep;
                 }
-            }));
-            const legend = new St.BoxLayout({style_class: 'pact-legend', x_expand: true});
+            }, {expand: false}));
+            const legend = new St.BoxLayout({
+                orientation: Clutter.Orientation.VERTICAL,
+                style_class: 'pact-legend',
+                x_expand: true,
+                y_align: Clutter.ActorAlign.CENTER,
+            });
             for (const part of shares) {
-                const entry = new St.BoxLayout({style_class: 'pact-legend-entry'});
+                const entry = new St.BoxLayout({style_class: 'pact-legend-entry', x_expand: true});
                 entry.add_child(new St.Widget({
                     style_class: 'pact-legend-dot',
                     style: `background-color: ${PART_COLORS[part.key]};`,
                     y_align: Clutter.ActorAlign.CENTER,
                 }));
+                entry.add_child(new St.Label({text: _(PART_TITLES[part.key]), style_class: 'pact-legend-name', x_expand: true}));
+                entry.add_child(new St.Label({text: formatUsd(part.usd), style_class: 'pact-legend-usd'}));
                 entry.add_child(new St.Label({
-                    text: `${_(PART_TITLES[part.key])} ${formatUsd(part.usd)}`,
-                    style_class: 'pact-pool-sub',
+                    text: `${(part.share * 100).toFixed(part.share < 0.1 ? 1 : 0)}%`,
+                    style_class: 'pact-legend-share',
                 }));
                 legend.add_child(entry);
             }
-            vbox.add_child(legend);
+            parts.add_child(legend);
+            vbox.add_child(parts);
         }
 
         // The APR is earned on the liquidity and farm positions only, so the line says so.

@@ -119,23 +119,46 @@
     font-variant-numeric: tabular-nums;
 }
 
-.pact-parts-bar {
-    height: 8px;
-    margin: 6px 0 4px 0;
+.pact-parts {
+    spacing: 16px;
+    margin: 8px 0 6px 0;
+}
+
+.pact-parts-ring {
+    width: 84px;
+    height: 84px;
 }
 
 .pact-legend {
-    spacing: 10px;
+    spacing: 3px;
 }
 
 .pact-legend-entry {
-    spacing: 5px;
+    spacing: 7px;
 }
 
 .pact-legend-dot {
     width: 8px;
     height: 8px;
     border-radius: 4px;
+}
+
+.pact-legend-name {
+    font-size: 0.88em;
+}
+
+.pact-legend-usd {
+    font-size: 0.88em;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.pact-legend-share {
+    font-size: 0.8em;
+    opacity: 0.6;
+    width: 3.2em;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
 }
 
 /* Small rounded tags: pool type and fee, APR, change over the day */

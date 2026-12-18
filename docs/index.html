@@ -84,7 +84,7 @@ p { margin: 0 0 16px; max-width: 62ch; }
     border-radius: 0 0 18px 18px;
     box-shadow: 0 18px 50px rgb(20 18 30 / 0.3);
 }
-.menu-shot img { display: block; width: 100%; height: auto; margin-top: -8.6%; }
+.menu-shot img { display: block; width: 100%; height: auto; margin-top: -6.6%; }
 
 .install-line {
     display: flex; align-items: stretch; margin: 28px 0 14px;
@@ -192,14 +192,14 @@ footer p { max-width: none; }
         <p class="soft">For GNOME Shell 48, 49 and 50. Free, MIT licence, <a href="https://github.com/PXke/pact-pools-gnome">source on GitHub</a>. Not affiliated with Pact.</p>
     </div>
     <div class="menu-shot">
-        <img src="screenshot.png" width="444" height="860" alt="The extension's menu with demo data: a total of $8,171.46, two liquidity positions with their amounts and APR, one farm with rewards to claim, and three wallet holdings.">
+        <img src="screenshot.png" width="484" height="972" alt="The extension's menu with demo data: a total of $8,171.46 with a small chart and a ring splitting it into wallet, liquidity, farms and rewards, two liquidity positions (one with its price range drawn as a bar), one farm with rewards to claim, and three wallet holdings.">
     </div>
 </section>
 
 <section class="range">
     <div>
         <h2>Know when a position stops earning</h2>
-        <p>A concentrated-liquidity position earns fees only while the price stays inside the range you chose. The menu shows that range and the current price.</p>
+        <p>A concentrated-liquidity position earns fees only while the price stays inside the range you chose. The menu draws that range, the current price, and how far the price is from leaving it.</p>
         <p>When the price leaves the range, the row and the top bar turn amber and you get one notification. Move the price to see it.</p>
     </div>
     <div class="row-card" id="row-card">
@@ -207,8 +207,8 @@ footer p { max-width: none; }
             <span>ALGO/USDC</span><span class="kind">CLMM, 0.3% fee</span>
             <span class="value">$1,715.65</span><span class="apr" id="row-apr">41.2%</span>
         </div>
-        <div class="row-sub">Range 0.09073 to 0.1086 USDC per ALGO, now <span id="row-now">0.09955</span></div>
-        <div class="row-sub" id="row-state">in range</div>
+        <div class="row-sub">0.09073 – 0.1086 USDC/ALGO · now <span id="row-now">0.09955</span></div>
+        <div class="row-sub" id="row-state">in range · ↓ 8.9% to exit</div>
         <div class="track"><div class="band"></div></div>
         <input class="slider" id="price" type="range" min="0.08" max="0.12" step="0.0005" value="0.0995" aria-label="Price of ALGO in USDC">
         <div class="track-ends"><span>0.0800</span><span>0.1200</span></div>
@@ -219,13 +219,14 @@ footer p { max-width: none; }
     <h2>A closer look</h2>
     <p>Captures of the extension running on GNOME Shell 50, with demo data.</p>
     <div class="gallery">
-        <figure><a href="gallery/out-of-range.png"><img src="gallery/out-of-range.png" width="444" height="860" loading="lazy" alt="The menu with the ALGO/USDC position marked out of range in amber, and the top bar title in amber."></a><figcaption><b>Out of range</b>The position row and the top bar title turn amber, and the APR of that position is no longer counted.</figcaption></figure>
-        <figure><a href="gallery/alert.png"><img src="gallery/alert.png" width="697" height="146" loading="lazy" alt="A GNOME notification reading: Pact: ALGO/USDC out of range."></a><figcaption><b>One notification</b>Sent once when a position leaves its range. It can be turned off.</figcaption></figure>
-        <figure><a href="gallery/pinned.png"><img src="gallery/pinned.png" width="444" height="330" loading="lazy" alt="The top bar showing ALGO/USDC, $1,715.65 and 41.2% in place of the total."></a><figcaption><b>Pin a pool or a farm</b>Click a row and the top bar follows that position: its value and its APR.</figcaption></figure>
-        <figure><a href="gallery/privacy.png"><img src="gallery/privacy.png" width="420" height="64" loading="lazy" alt="The top bar showing only the text pact.fi."></a><figcaption><b>Privacy mode</b>No amount in the top bar until you open the menu.</figcaption></figure>
-        <figure><a href="gallery/old-farm.png"><img src="gallery/old-farm.png" width="441" height="160" loading="lazy" alt="The Farms section with a current farm and an old farm that still has rewards to claim."></a><figcaption><b>Forgotten rewards</b>Rewards you never claimed from Pact's old, ended farms are found and counted.</figcaption></figure>
+        <figure><a href="gallery/out-of-range.png"><img src="gallery/out-of-range.png" width="484" height="972" loading="lazy" alt="The menu with the ALGO/USDC position marked out of range in amber, and the top bar title in amber."></a><figcaption><b>Out of range</b>The position row and the top bar title turn amber, and the APR of that position is no longer counted.</figcaption></figure>
+        <figure><a href="gallery/alert.png"><img src="gallery/alert.png" width="753" height="146" loading="lazy" alt="A GNOME notification reading: Pact: ALGO/USDC out of range."></a><figcaption><b>One notification</b>Sent once when a position leaves its range. It can be turned off.</figcaption></figure>
+        <figure><a href="gallery/pinned.png"><img src="gallery/pinned.png" width="484" height="410" loading="lazy" alt="The top bar showing ALGO/USDC, $1,715.65 and 41.2% in place of the total."></a><figcaption><b>Pin a pool or a farm</b>Click a row and the top bar follows that position: its value and its APR.</figcaption></figure>
+        <figure><a href="gallery/privacy.png"><img src="gallery/privacy.png" width="292" height="64" loading="lazy" alt="The top bar showing only the text pact.fi."></a><figcaption><b>Privacy mode</b>No amount in the top bar until you open the menu.</figcaption></figure>
+        <figure><a href="gallery/old-farm.png"><img src="gallery/old-farm.png" width="468" height="154" loading="lazy" alt="The Farms section with a current farm and an old farm that still has rewards to claim."></a><figcaption><b>Forgotten rewards</b>Rewards you never claimed from Pact's old, ended farms are found and counted.</figcaption></figure>
         <figure><a href="gallery/preferences.png"><img src="gallery/preferences.png" width="640" height="575" loading="lazy" alt="The Preferences window with the address field and the refresh settings."></a><figcaption><b>Preferences</b>Paste public addresses, set the refresh interval, choose your own node.</figcaption></figure>
-        <figure><a href="gallery/french.png"><img src="gallery/french.png" width="506" height="860" loading="lazy" alt="The same menu in French."></a><figcaption><b>In French too</b>The interface follows your system language: English or French.</figcaption></figure>
+        <figure><a href="gallery/french.png"><img src="gallery/french.png" width="478" height="972" loading="lazy" alt="The same menu in French."></a><figcaption><b>In French too</b>The interface follows your system language: English or French.</figcaption></figure>
+        <figure><a href="gallery/light.png"><img src="gallery/light.png" width="484" height="972" loading="lazy" alt="The same menu on a light theme, with darker greens."></a><figcaption><b>Light or dark</b>Colours adapt to your shell theme, Ubuntu's light one included.</figcaption></figure>
     </div>
 </section>
 
@@ -237,7 +238,7 @@ footer p { max-width: none; }
         <div><div class="amount">$3,295.13</div><h3>Liquidity</h3><p>Your share of each pool, of every pool type, with earned fees.</p></div>
         <div><div class="amount">$1,259.80</div><h3>Farms</h3><p>What you have staked, with the farm's APR.</p></div>
         <div><div class="amount">$22.39</div><h3>Rewards</h3><p>What each farm lets you claim now, old ended farms included.</p></div>
-        <div class="total"><div class="amount">$8,171.46</div><h3>Total</h3><p>And its change over the last day.</p></div>
+        <div class="total"><div class="amount">$8,171.46</div><h3>Total</h3><p>With its change over the last day and a two-day chart.</p></div>
     </div>
     <p style="margin-top:26px">Click a pool or a farm in the menu to pin it to the top bar in place of the total. Privacy mode hides every amount in the top bar until you open the menu. The interface is in English and French.</p>
 </section>
@@ -278,16 +279,26 @@ const apr = document.getElementById('row-apr');
 const toast = document.getElementById('toast');
 let inRange = true, toastTimer;
 
+// The same wording as the extension: how far the price must fall or rise to leave the range, or to come back.
+function rangeText(price) {
+    const percent = move => (move / price * 100).toFixed(1);
+    if (price < LOW) return `out of range · ↑ ${percent(LOW - price)}% to re-enter`;
+    if (price > HIGH) return `out of range · ↓ ${percent(price - HIGH)}% to re-enter`;
+    return price - LOW <= HIGH - price
+        ? `in range · ↓ ${percent(price - LOW)}% to exit`
+        : `in range · ↑ ${percent(HIGH - price)}% to exit`;
+}
+
 document.getElementById('price').addEventListener('input', event => {
     const price = Number(event.target.value);
     document.getElementById('row-now').textContent = price.toFixed(4);
     const nowIn = price >= LOW && price <= HIGH;
+    state.textContent = rangeText(price);
     if (nowIn === inRange) return;
     inRange = nowIn;
     indicator.classList.toggle('out', !nowIn);
     card.classList.toggle('out', !nowIn);
     state.classList.toggle('out', !nowIn);
-    state.textContent = nowIn ? 'in range' : 'out of range';
     apr.hidden = !nowIn;
     clearTimeout(toastTimer);
     toast.classList.toggle('on', !nowIn);
