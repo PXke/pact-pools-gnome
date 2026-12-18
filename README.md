@@ -20,6 +20,7 @@ The total is **Wallet + Liquidity + Farms + Rewards**, the same four parts as Pa
 - **Wallet**: ALGO and tokens at Pact's prices. Holdings under $1 share one line (the limit is a setting) and always count in the total.
 - **Change over the last day**: the total compared with what it was about 24 hours ago, once the extension has run that long. A small chart of the last two days appears once six hourly totals are stored.
 - **Light and dark**: colours adapt to the shell theme.
+- **Small animations**: the ring and the chart draw themselves when the menu opens, a range dot slides to where the price moved, and the top bar title pulses three times when a position leaves its range. They follow the system's animation setting.
 
 Click a pool or farm in the menu to pin it to the top bar instead of the total. Privacy mode hides every amount in the top bar until you open the menu.
 

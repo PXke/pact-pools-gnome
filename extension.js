@@ -44,6 +44,9 @@ const MENU_STALE_REFRESH_S = 60;
 const USER_AGENT = 'gnome-pact-pools/1.0';
 const N_ = text => text;
 const LOGO_SIZE = 18;
+// How long the drawings take to appear when the menu opens, and one beat of the title's pulse.
+const REVEAL_MS = 450;
+const PULSE_MS = 700;
 // Colours of the parts of the total: in the ring, in its legend and on the section headers.
 const PART_COLORS = {wallet: '#62a0ea', liquidity: '#5bc8af', farms: '#c061cb', rewards: '#ffa348'};
 // The part of the total that each section of the menu lists.
@@ -127,6 +130,13 @@ export default class PactPoolsExtension extends Extension {
         this._cancellable = null;
         this._portfolio = null;
         this._rangeByPool = new Map();
+        // The drawings of the open menu, how far they are drawn (0 to 1), and where each range dot stood the
+        // last time the menu was shown, so it can slide from there.
+        this._revealAreas = [];
+        this._reveal = 1;
+        this._revealTimeline = null;
+        this._markerTargets = new Map();
+        this._markersShown = new Map();
         this._lastUpdatedAt = 0;
         this._lastUpdatedLabel = '';
         this._lastError = '';
@@ -161,6 +171,7 @@ export default class PactPoolsExtension extends Extension {
         this._menuOpenId = this._button.menu.connect('open-state-changed', (_menu, isOpen) => {
             if (!isOpen)
                 return;
+            this._playReveal();
             const age = GLib.get_monotonic_time() / 1_000_000 - this._lastUpdatedAt;
             if (!this._fetching && this._getWallets().length > 0 && age >= MENU_STALE_REFRESH_S)
                 this._refresh('menu');
@@ -221,6 +232,11 @@ export default class PactPoolsExtension extends Extension {
         this._aprLabel = null;
         this._portfolio = null;
         this._rangeByPool = null;
+        this._revealTimeline?.stop();
+        this._revealTimeline = null;
+        this._revealAreas = null;
+        this._markerTargets = null;
+        this._markersShown = null;
     }
 
     _connectSettings() {
@@ -364,6 +380,8 @@ export default class PactPoolsExtension extends Extension {
             this._portfolio = portfolio;
             // With part of the data missing, a position can look out of range only because a read failed.
             const leftRange = portfolio.partial ? [] : trackRangeChanges(this._rangeByPool, portfolio);
+            if (leftRange.length > 0)
+                this._pulseTitle();
             if (leftRange.length > 0 && this._settings.get_boolean('notify-out-of-range')) {
                 Main.notify(
                     fill(_('Pact: {pools} out of range'), {pools: leftRange.join(', ')}),
@@ -396,6 +414,55 @@ export default class PactPoolsExtension extends Extension {
             if (this._settings)
                 this._renderAll();
         }
+    }
+
+    // Draws the ring and the chart in, and slides the range dots from where they last stood. With the
+    // system's animations off everything is simply shown.
+    _playReveal() {
+        this._revealTimeline?.stop();
+        if (!St.Settings.get().enable_animations) {
+            this._finishReveal();
+            return;
+        }
+        this._reveal = 0;
+        const timeline = new Clutter.Timeline({actor: this._button.menu.actor, duration: REVEAL_MS});
+        timeline.set_progress_mode(Clutter.AnimationMode.EASE_OUT_CUBIC);
+        timeline.connect('new-frame', () => {
+            this._reveal = timeline.get_progress();
+            for (const area of this._revealAreas)
+                area.queue_repaint();
+        });
+        // Also runs when the timeline is cut short, by a second opening or by disable().
+        timeline.connect('stopped', () => {
+            this._revealTimeline = null;
+            if (this._revealAreas)
+                this._finishReveal();
+        });
+        this._revealTimeline = timeline;
+        timeline.start();
+    }
+
+    _finishReveal() {
+        this._reveal = 1;
+        for (const [poolId, marker] of this._markerTargets)
+            this._markersShown.set(poolId, marker);
+        for (const area of this._revealAreas)
+            area.queue_repaint();
+    }
+
+    // Three slow beats on the top bar title when a position has just left its range. It then stays amber
+    // without moving: a title that pulsed for hours would redraw the panel all that time.
+    _pulseTitle() {
+        if (!St.Settings.get().enable_animations)
+            return;
+        this._titleLabel.ease({
+            opacity: 90,
+            duration: PULSE_MS,
+            mode: Clutter.AnimationMode.EASE_IN_OUT_SINE,
+            repeatCount: 5,
+            autoReverse: true,
+            onStopped: () => this._titleLabel?.set_opacity(255),
+        });
     }
 
     _readHistory() {
@@ -509,6 +576,8 @@ export default class PactPoolsExtension extends Extension {
         const menu = this._button.menu;
         menu.removeAll();
         markBackground(menu.box);
+        this._revealAreas = [];
+        this._markerTargets.clear();
 
         const wallets = this._getWallets();
         if (wallets.length === 0) {
@@ -627,6 +696,9 @@ export default class PactPoolsExtension extends Extension {
 
         menu.addAction(_('Refresh now'), () => this._refresh('manual'));
         menu.addAction(_('Preferences'), () => this.openPreferences());
+        // Rebuilt while open and at rest (a refresh came in): the dots are seen where they now stand.
+        if (menu.isOpen && !this._revealTimeline)
+            this._finishReveal();
     }
 
     _buildTotalRow(isPinned) {
@@ -675,7 +747,9 @@ export default class PactPoolsExtension extends Extension {
         const points = this._portfolio.partial ? null : sparklinePoints(history, moment);
         if (points) {
             header.add_child(new St.Widget({x_expand: true}));
-            header.add_child(drawnBar('pact-sparkline', (cr, width, height, _track, colors) => {
+            const chart = drawnBar('pact-sparkline', (cr, width, height, _track, colors) => {
+                cr.rectangle(0, 0, width * this._reveal, height);
+                cr.clip();
                 // 2 px kept free all around, so the line and its end dot are not cut.
                 const at = point => [2 + point.x * (width - 4), 2 + (1 - point.y) * (height - 4)];
                 // The same direction as the change tag when there is one, so the two never disagree.
@@ -688,7 +762,9 @@ export default class PactPoolsExtension extends Extension {
                 cr.stroke();
                 cr.arc(...at(points.at(-1)), 2, 0, 2 * Math.PI);
                 cr.fill();
-            }, {expand: false}));
+            }, {expand: false});
+            this._revealAreas.push(chart);
+            header.add_child(chart);
         }
         vbox.add_child(header);
 
@@ -703,15 +779,22 @@ export default class PactPoolsExtension extends Extension {
                 // With one part the ring is whole; otherwise a small gap separates the parts.
                 const gap = shares.length > 1 ? 0.07 : 0;
                 cr.setLineWidth(thickness);
+                // Drawn clockwise from the top, as far as the opening of the menu has got.
+                const limit = -Math.PI / 2 + this._reveal * 2 * Math.PI;
                 let from = -Math.PI / 2;
                 for (const part of shares) {
                     const sweep = part.share * 2 * Math.PI;
-                    setColor(cr, PART_COLORS[part.key]);
-                    cr.arc(width / 2, height / 2, radius, from + gap / 2, from + Math.max(gap / 2 + 0.01, sweep - gap / 2));
-                    cr.stroke();
+                    const start = from + gap / 2;
+                    const end = Math.min(limit, from + Math.max(gap / 2 + 0.01, sweep - gap / 2));
+                    if (end > start) {
+                        setColor(cr, PART_COLORS[part.key]);
+                        cr.arc(width / 2, height / 2, radius, start, end);
+                        cr.stroke();
+                    }
                     from += sweep;
                 }
             }, {expand: false});
+            this._revealAreas.push(ring);
             // What the pools and farms earn in a day goes in the middle of the ring; under a cent it would
             // read as "$0.00", so the ring stays empty.
             const daily = dailyEarningsUsd(this._portfolio);
@@ -909,7 +992,10 @@ export default class PactPoolsExtension extends Extension {
                 ? rangeBarMarker({low: pos.priceLow, high: pos.priceHigh, now: pos.priceNow})
                 : null;
             if (marker !== null) {
-                vbox.add_child(drawnBar('pact-range-bar', (cr, width, height, track, colors, foreground) => {
+                this._markerTargets.set(pos.poolId, marker);
+                const bar = drawnBar('pact-range-bar', (cr, width, height, track, colors, foreground) => {
+                    const from = this._markersShown.get(pos.poolId) ?? marker;
+                    const shown = from + (marker - from) * this._reveal;
                     const color = pos.inRange ? colors.good : colors.warning;
                     const bandHeight = height / 2;
                     cr.translate(0, (height - bandHeight) / 2);
@@ -920,13 +1006,15 @@ export default class PactPoolsExtension extends Extension {
                     setColor(cr, color, pos.inRange ? 0.75 : 0.4);
                     cr.fill();
                     cr.translate(0, -(height - bandHeight) / 2);
-                    cr.arc(marker * width, height / 2, height / 2 - 1, 0, 2 * Math.PI);
+                    cr.arc(shown * width, height / 2, height / 2 - 1, 0, 2 * Math.PI);
                     foreground();
                     cr.fillPreserve();
                     cr.setLineWidth(2);
                     setColor(cr, color);
                     cr.stroke();
-                }));
+                });
+                this._revealAreas.push(bar);
+                vbox.add_child(bar);
             }
         }
 
