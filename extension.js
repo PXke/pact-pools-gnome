@@ -202,8 +202,9 @@ export default class PactPoolsExtension extends Extension {
 
     _fetchJson(url, cancellable) {
         return new Promise((resolve, reject) => {
-            if (!this._session) {
-                reject(new Error('session closed'));
+            // Also reached by requests still queued when the refresh is cancelled or the extension disabled.
+            if (!this._session || cancellable.is_cancelled()) {
+                reject(new CancelledError());
                 return;
             }
             const msg = Soup.Message.new('GET', url);
