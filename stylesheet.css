@@ -184,11 +184,6 @@
     margin: 3px 0 2px 0;
 }
 
-.pact-sparkline {
-    width: 96px;
-    height: 26px;
-}
-
 /* On a light background (the extension marks it with pact-light): text colours dark enough to read. */
 .pact-light .pact-panel-apr {
     color: #26a269;

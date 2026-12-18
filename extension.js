@@ -33,7 +33,6 @@ import {
     recordTotal,
     redactUrl,
     resolvePanelDisplay,
-    sparklinePoints,
     trackRangeChanges,
     walletSetId,
 } from './lib/pact.js';
@@ -251,7 +250,7 @@ export default class PactPoolsExtension extends Extension {
         };
         const onIntervalChange = () => this._resetTimer();
 
-        for (const key of ['pinned-target', 'show-apr-in-panel', 'compact-panel-usd', 'privacy-mode', 'wallet-row-min-usd', 'show-token-logos']) {
+        for (const key of ['pinned-target', 'show-apr-in-panel', 'compact-panel-usd', 'privacy-mode', 'wallet-row-min-usd', 'show-token-logos', 'value-history']) {
             this._settingsIds.push(
                 this._settings.connect(`changed::${key}`, onDisplayChange)
             );
@@ -416,7 +415,7 @@ export default class PactPoolsExtension extends Extension {
         }
     }
 
-    // Draws the ring and the chart in, and slides the range dots from where they last stood. With the
+    // Draws the ring in, and slides the range dots from where they last stood. With the
     // system's animations off everything is simply shown.
     _playReveal() {
         this._revealTimeline?.stop();
@@ -743,28 +742,6 @@ export default class PactPoolsExtension extends Extension {
                 style_class: change.usd < 0 ? 'pact-chip pact-chip-loss' : 'pact-chip pact-chip-gain',
                 y_align: Clutter.ActorAlign.CENTER,
             }));
-        }
-        const points = this._portfolio.partial ? null : sparklinePoints(history, moment);
-        if (points) {
-            header.add_child(new St.Widget({x_expand: true}));
-            const chart = drawnBar('pact-sparkline', (cr, width, height, _track, colors) => {
-                cr.rectangle(0, 0, width * this._reveal, height);
-                cr.clip();
-                // 2 px kept free all around, so the line and its end dot are not cut.
-                const at = point => [2 + point.x * (width - 4), 2 + (1 - point.y) * (height - 4)];
-                // The same direction as the change tag when there is one, so the two never disagree.
-                const falling = change ? change.usd < 0 : points.at(-1).y < points[0].y;
-                setColor(cr, falling ? colors.loss : colors.good);
-                cr.setLineWidth(1.5);
-                cr.moveTo(...at(points[0]));
-                for (const point of points.slice(1))
-                    cr.lineTo(...at(point));
-                cr.stroke();
-                cr.arc(...at(points.at(-1)), 2, 0, 2 * Math.PI);
-                cr.fill();
-            }, {expand: false});
-            this._revealAreas.push(chart);
-            header.add_child(chart);
         }
         vbox.add_child(header);
 

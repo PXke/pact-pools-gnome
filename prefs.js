@@ -200,6 +200,18 @@ export default class PactPoolsPreferences extends ExtensionPreferences {
         settings.bind('notify-out-of-range', rangeRow, 'active', Gio.SettingsBindFlags.DEFAULT);
         displayGroup.add(rangeRow);
 
+        const historyRow = new Adw.ActionRow({
+            title: _('Stored hourly totals'),
+            subtitle: _('Up to two days of portfolio totals are kept to show the change over a day'),
+        });
+        const historyBtn = new Gtk.Button({
+            label: _('Clear'),
+            valign: Gtk.Align.CENTER,
+        });
+        historyBtn.connect('clicked', () => settings.reset('value-history'));
+        historyRow.add_suffix(historyBtn);
+        displayGroup.add(historyRow);
+
         const resetPinRow = new Adw.ActionRow({
             title: _('Top-bar pinned target'),
             subtitle: fill(_('Current: {target}'), {target: settings.get_string('pinned-target')}),

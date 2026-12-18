@@ -35,7 +35,6 @@ import {
     sha512_256,
     portfolioShares,
     rangeEdgeDistance,
-    sparklinePoints,
     RANGE_BAR_BAND,
     rangeBarMarker,
     trackRangeChanges,
@@ -720,18 +719,6 @@ test('rangeBarMarker places the price against the range on a log scale', () => {
     assert.ok(wide > start && wide < end);
     for (const bad of [{low: 0, high: 4, now: 1}, {low: 4, high: 4, now: 4}, {low: 1, high: Infinity, now: 2}, {low: 1, high: 4, now: 0}])
         assert.equal(rangeBarMarker(bad), null);
-});
-
-test('sparklinePoints scales the history and the total now, and waits for enough samples', () => {
-    const samples = [[0, 100], [3600, 110], [7200, 90], [10800, 100], [14400, 105]];
-    const points = sparklinePoints({walletsId: 'a', samples}, {walletsId: 'a', now: 18000, totalUsd: 110});
-    assert.deepEqual(points.map(point => point.x), [0, 0.2, 0.4, 0.6, 0.8, 1]);
-    assert.deepEqual(points.map(point => point.y), [0.5, 1, 0, 0.5, 0.75, 1]);
-    assert.equal(sparklinePoints({walletsId: 'a', samples: samples.slice(0, 4)}, {walletsId: 'a', now: 18000, totalUsd: 110}), null);
-    assert.equal(sparklinePoints({walletsId: 'b', samples}, {walletsId: 'a', now: 18000, totalUsd: 110}), null);
-    // A total that never moved draws a flat line in the middle.
-    const flat = sparklinePoints({walletsId: 'a', samples: samples.map(([time]) => [time, 100])}, {walletsId: 'a', now: 18000, totalUsd: 100});
-    assert.ok(flat.every(point => point.y === 0.5));
 });
 
 test('dailyEarningsUsd is a day of the weighted APR on pools and farms', () => {
