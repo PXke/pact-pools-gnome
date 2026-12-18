@@ -38,6 +38,11 @@
       <summary>Smallest wallet holding listed</summary>
       <description>Wallet holdings worth less than this many dollars share one line in the menu. They always count in the total.</description>
     </key>
+    <key name="show-token-logos" type="b">
+      <default>true</default>
+      <summary>Show token logos</summary>
+      <description>Show the logos shipped with the extension next to pools and holdings in the menu.</description>
+    </key>
     <key name="notify-out-of-range" type="b">
       <default>true</default>
       <summary>Notify when a position leaves its range</summary>

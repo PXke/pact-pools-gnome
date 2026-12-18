@@ -25,14 +25,6 @@
     opacity: 1;
 }
 
-.pact-gain {
-    color: #57e389;
-}
-
-.pact-loss {
-    color: #ff7b63;
-}
-
 .pact-warning {
     color: #f5c211;
 }
@@ -77,19 +69,9 @@
     font-weight: 700;
 }
 
-.pact-pool-meta {
-    font-size: 0.82em;
-    opacity: 0.65;
-}
 
 .pact-pool-usd {
     font-weight: 700;
-    font-variant-numeric: tabular-nums;
-}
-
-.pact-pool-apr {
-    font-size: 0.85em;
-    color: #57e389;
     font-variant-numeric: tabular-nums;
 }
 
@@ -123,4 +105,59 @@
 
 .pact-empty-label {
     opacity: 0.75;
+}
+
+/* Total */
+.pact-hero-label {
+    font-size: 0.82em;
+    opacity: 0.65;
+}
+
+.pact-hero-value {
+    font-size: 1.9em;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+.pact-parts-bar {
+    height: 8px;
+    margin: 6px 0 4px 0;
+}
+
+.pact-legend {
+    spacing: 10px;
+}
+
+.pact-legend-entry {
+    spacing: 5px;
+}
+
+.pact-legend-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 4px;
+}
+
+/* Small rounded tags: pool type and fee, APR, change over the day */
+.pact-chip {
+    font-size: 0.78em;
+    padding: 1px 8px;
+    border-radius: 99px;
+    background-color: rgba(128, 128, 128, 0.22);
+    font-variant-numeric: tabular-nums;
+}
+
+.pact-chip-gain {
+    color: #57e389;
+    background-color: rgba(87, 227, 137, 0.14);
+}
+
+.pact-chip-loss {
+    color: #ff7b63;
+    background-color: rgba(255, 123, 99, 0.14);
+}
+
+.pact-range-bar {
+    height: 12px;
+    margin: 3px 0 2px 0;
 }

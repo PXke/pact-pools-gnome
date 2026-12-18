@@ -25,6 +25,9 @@ import {
     formatTokenAmount,
     formatUsd,
     isValidAlgorandAddress,
+    portfolioShares,
+    RANGE_BAR_BAND,
+    rangeBarMarker,
     recordTotal,
     redactUrl,
     resolvePanelDisplay,
@@ -36,9 +39,44 @@ import {TOKEN_LOGO_IDS} from './lib/tokenLogos.js';
 const NETWORK_SETTLE_S = 5;
 const MENU_STALE_REFRESH_S = 60;
 const USER_AGENT = 'gnome-pact-pools/1.0';
-const LOGO_SIZE = 16;
-// Order of the portfolio sections in the dropdown.
 const N_ = text => text;
+const LOGO_SIZE = 18;
+// Colours of the parts of the total, in the bar under it and in its legend.
+const PART_COLORS = {wallet: '#62a0ea', liquidity: '#5bc8af', farms: '#c061cb', rewards: '#ffa348'};
+const PART_TITLES = {wallet: N_('Wallet'), liquidity: N_('Liquidity'), farms: N_('Farms'), rewards: N_('Rewards')};
+const IN_RANGE_COLOR = '#57e389';
+const OUT_OF_RANGE_COLOR = '#f5c211';
+
+function setColor(cr, hex, alpha = 1) {
+    const [red, green, blue] = [1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), 16) / 255);
+    cr.setSourceRGBA(red, green, blue, alpha);
+}
+
+// A horizontal bar with round ends, from fraction `start` to fraction `end` of the width.
+function roundedSpan(cr, width, height, start, end) {
+    const radius = height / 2;
+    const left = start * width + radius;
+    const right = Math.max(left, end * width - radius);
+    cr.newSubPath();
+    cr.arc(left, radius, radius, Math.PI / 2, 3 * Math.PI / 2);
+    cr.arc(right, radius, radius, 3 * Math.PI / 2, Math.PI / 2);
+    cr.closePath();
+}
+
+function drawnBar(styleClass, draw) {
+    const area = new St.DrawingArea({style_class: styleClass, x_expand: true});
+    area.connect('repaint', () => {
+        const cr = area.get_context();
+        const [width, height] = area.get_surface_size();
+        const text = area.get_theme_node().get_foreground_color();
+        // The track takes the menu's text colour, so it shows on a light and on a dark menu.
+        const track = () => cr.setSourceRGBA(text.red / 255, text.green / 255, text.blue / 255, 0.16);
+        draw(cr, width, height, track);
+        cr.$dispose();
+    });
+    return area;
+}
+// Order of the portfolio sections in the dropdown.
 const POSITION_SECTIONS = [['liquidity', N_('Liquidity')], ['farm', N_('Farms')], ['wallet', N_('Wallet')]];
 
 function timeNow() {
@@ -155,7 +193,7 @@ export default class PactPoolsExtension extends Extension {
         };
         const onIntervalChange = () => this._resetTimer();
 
-        for (const key of ['pinned-target', 'show-apr-in-panel', 'compact-panel-usd', 'privacy-mode', 'wallet-row-min-usd']) {
+        for (const key of ['pinned-target', 'show-apr-in-panel', 'compact-panel-usd', 'privacy-mode', 'wallet-row-min-usd', 'show-token-logos']) {
             this._settingsIds.push(
                 this._settings.connect(`changed::${key}`, onDisplayChange)
             );
@@ -555,17 +593,13 @@ export default class PactPoolsExtension extends Extension {
             x_expand: true,
         });
 
+        vbox.add_child(new St.Label({text: _('Total Portfolio'), style_class: 'pact-hero-label'}));
+
         const header = new St.BoxLayout({style_class: 'pact-pool-header', x_expand: true});
         header.add_child(new St.Label({
-            text: _('Total Portfolio'),
-            style_class: 'pact-pool-pair',
-            x_expand: true,
-        }));
-        header.add_child(new St.Label({
             text: formatUsd(this._portfolio.totalUsd),
-            style_class: 'pact-pool-usd',
+            style_class: 'pact-hero-value',
         }));
-        vbox.add_child(header);
 
         // A partial total is missing a part, so comparing it with yesterday would show a false loss.
         const change = this._portfolio.partial ? null : changeSinceYesterday(this._readHistory(), {
@@ -574,14 +608,47 @@ export default class PactPoolsExtension extends Extension {
             totalUsd: this._portfolio.totalUsd,
         });
         if (change) {
-            vbox.add_child(new St.Label({
+            header.add_child(new St.Label({
                 text: formatChange(change, _),
-                style_class: change.usd < 0 ? 'pact-pool-sub pact-loss' : 'pact-pool-sub pact-gain',
+                style_class: change.usd < 0 ? 'pact-chip pact-chip-loss' : 'pact-chip pact-chip-gain',
+                y_align: Clutter.ActorAlign.CENTER,
             }));
+        }
+        vbox.add_child(header);
+
+        const totals = this._portfolio.totals;
+        const shares = portfolioShares(totals);
+        if (shares.length > 0) {
+            vbox.add_child(drawnBar('pact-parts-bar', (cr, width, height) => {
+                // One round-ended bar, cut into the parts by 2 px gaps.
+                roundedSpan(cr, width, height, 0, 1);
+                cr.clip();
+                let from = 0;
+                for (const part of shares) {
+                    setColor(cr, PART_COLORS[part.key]);
+                    cr.rectangle(from * width, 0, Math.max(0, part.share * width - 2), height);
+                    cr.fill();
+                    from += part.share;
+                }
+            }));
+            const legend = new St.BoxLayout({style_class: 'pact-legend', x_expand: true});
+            for (const part of shares) {
+                const entry = new St.BoxLayout({style_class: 'pact-legend-entry'});
+                entry.add_child(new St.Widget({
+                    style_class: 'pact-legend-dot',
+                    style: `background-color: ${PART_COLORS[part.key]};`,
+                    y_align: Clutter.ActorAlign.CENTER,
+                }));
+                entry.add_child(new St.Label({
+                    text: `${_(PART_TITLES[part.key])} ${formatUsd(part.usd)}`,
+                    style_class: 'pact-pool-sub',
+                }));
+                legend.add_child(entry);
+            }
+            vbox.add_child(legend);
         }
 
         // The APR is earned on the liquidity and farm positions only, so the line names that amount.
-        const totals = this._portfolio.totals;
         const apr = formatPct(this._portfolio.weightedApr);
         if (apr) {
             vbox.add_child(new St.Label({
@@ -592,17 +659,6 @@ export default class PactPoolsExtension extends Extension {
                 style_class: 'pact-pool-sub',
             }));
         }
-        const parts = [
-            `${_('Wallet')} ${formatUsd(totals.wallet)}`,
-            `${_('Liquidity')} ${formatUsd(totals.liquidity)}`,
-            `${_('Farms')} ${formatUsd(totals.farms)}`,
-        ];
-        if (totals.rewards > 0)
-            parts.push(`${_('Rewards')} ${formatUsd(totals.rewards)}`);
-        vbox.add_child(new St.Label({
-            text: parts.join(' · '),
-            style_class: 'pact-pool-sub',
-        }));
         if (this._portfolio.unpricedCount > 0) {
             vbox.add_child(new St.Label({
                 text: fill(
@@ -648,7 +704,8 @@ export default class PactPoolsExtension extends Extension {
         const metaParts = [pos.protocolShort && _(pos.protocolShort), pos.feeLabel].filter(Boolean);
         const leftBox = new St.BoxLayout({style_class: 'pact-pool-header', x_expand: true});
         // Logos ship with the extension, for the tokens behind most of Pact's liquidity.
-        for (const assetId of pos.logoAssetIds.filter(id => TOKEN_LOGO_IDS.has(id))) {
+        const logoIds = this._settings.get_boolean('show-token-logos') ? pos.logoAssetIds : [];
+        for (const assetId of logoIds.filter(id => TOKEN_LOGO_IDS.has(id))) {
             leftBox.add_child(new St.Icon({
                 gicon: Gio.FileIcon.new(this.dir.get_child(`icons/tokens/${assetId}.png`)),
                 icon_size: LOGO_SIZE,
@@ -662,7 +719,7 @@ export default class PactPoolsExtension extends Extension {
         if (metaParts.length > 0) {
             leftBox.add_child(new St.Label({
                 text: metaParts.join(' · '),
-                style_class: 'pact-pool-meta',
+                style_class: 'pact-chip',
                 y_align: Clutter.ActorAlign.CENTER,
             }));
         }
@@ -679,7 +736,7 @@ export default class PactPoolsExtension extends Extension {
         if (aprStr) {
             header.add_child(new St.Label({
                 text: aprStr,
-                style_class: 'pact-pool-apr',
+                style_class: 'pact-chip pact-chip-gain',
                 y_align: Clutter.ActorAlign.CENTER,
             }));
         }
@@ -709,6 +766,24 @@ export default class PactPoolsExtension extends Extension {
                 }),
                 style_class: 'pact-pool-sub',
             }));
+            const marker = rangeBarMarker({low: pos.priceLow, high: pos.priceHigh, now: pos.priceNow});
+            if (marker !== null) {
+                const color = pos.inRange ? IN_RANGE_COLOR : OUT_OF_RANGE_COLOR;
+                vbox.add_child(drawnBar('pact-range-bar', (cr, width, height, track) => {
+                    const bandHeight = height / 2;
+                    cr.translate(0, (height - bandHeight) / 2);
+                    roundedSpan(cr, width, bandHeight, 0, 1);
+                    track();
+                    cr.fill();
+                    roundedSpan(cr, width, bandHeight, RANGE_BAR_BAND.start, RANGE_BAR_BAND.end);
+                    setColor(cr, color, pos.inRange ? 0.75 : 0.4);
+                    cr.fill();
+                    cr.translate(0, -(height - bandHeight) / 2);
+                    cr.arc(marker * width, height / 2, height / 2, 0, 2 * Math.PI);
+                    setColor(cr, color);
+                    cr.fill();
+                }));
+            }
         }
 
         if (pos.rewards?.length > 0) {

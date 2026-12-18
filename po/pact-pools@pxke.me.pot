@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Pact Pools Tracker\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-18 14:11+0100\n"
+"POT-Creation-Date: 2026-12-18 16:09+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -18,142 +18,142 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
 
-#: extension.js:42 extension.js:597
-msgid "Liquidity"
-msgstr ""
-
-#: extension.js:42 extension.js:598
-msgid "Farms"
-msgstr ""
-
-#: extension.js:42 extension.js:596
+#: extension.js:46 extension.js:80
 msgid "Wallet"
 msgstr ""
 
-#: extension.js:289
+#: extension.js:46 extension.js:80
+msgid "Liquidity"
+msgstr ""
+
+#: extension.js:46 extension.js:80
+msgid "Farms"
+msgstr ""
+
+#: extension.js:46
+msgid "Rewards"
+msgstr ""
+
+#: extension.js:327
 msgid "Pact: {pools} out of range"
 msgstr ""
 
-#: extension.js:290
+#: extension.js:328
 msgid ""
 "The position has stopped earning trading fees until the price returns to its "
 "range."
 msgstr ""
 
-#: extension.js:373
+#: extension.js:411
 msgid "Set wallet"
 msgstr ""
 
-#: extension.js:383
+#: extension.js:421
 msgid "Error"
 msgstr ""
 
-#: extension.js:434
+#: extension.js:472
 msgid "Add your Algorand address in Preferences to track Pact.fi pools."
 msgstr ""
 
-#: extension.js:440
+#: extension.js:478
 msgid "Open Preferences"
 msgstr ""
 
-#: extension.js:452
+#: extension.js:490
 msgid "Fetch failed: {error}"
 msgstr ""
 
-#: extension.js:453
+#: extension.js:491
 msgid "Loading Pact pools…"
 msgstr ""
 
-#: extension.js:461
+#: extension.js:499
 msgid "Click a pool or farm to pin it in the top bar · partial total"
 msgstr ""
 
-#: extension.js:462
+#: extension.js:500
 msgid "Click a pool or farm to pin it in the top bar"
 msgstr ""
 
-#: extension.js:473
+#: extension.js:511
 msgid "No Pact.fi positions found for configured wallet(s)."
 msgstr ""
 
-#: extension.js:491
+#: extension.js:529
 msgid "{count} holding under {limit} · {value}"
 msgid_plural "{count} holdings under {limit} · {value}"
 msgstr[0] ""
 msgstr[1] ""
 
-#: extension.js:507
+#: extension.js:545
 msgid "Updated {time}"
 msgstr ""
 
-#: extension.js:510
+#: extension.js:548
 msgid "{count} pool"
 msgid_plural "{count} pools"
 msgstr[0] ""
 msgstr[1] ""
 
-#: extension.js:513
+#: extension.js:551
 msgid "{count} wallet"
 msgid_plural "{count} wallets"
 msgstr[0] ""
 msgstr[1] ""
 
-#: extension.js:515
+#: extension.js:553
 msgid "stale"
 msgstr ""
 
-#: extension.js:526
+#: extension.js:564
 msgid "Hide amounts in top bar"
 msgstr ""
 
-#: extension.js:534
+#: extension.js:572
 msgid "Refresh now"
 msgstr ""
 
-#: extension.js:535
+#: extension.js:573
 msgid "Preferences"
 msgstr ""
 
-#: extension.js:560
+#: extension.js:596
 msgid "Total Portfolio"
 msgstr ""
 
-#: extension.js:588
+#: extension.js:655
 msgid "{apr} APR on {value} in pools and farms"
 msgstr ""
 
-#: extension.js:601
-msgid "Rewards"
-msgstr ""
-
-#: extension.js:609
+#: extension.js:665
 msgid "{count} holding unpriced"
 msgid_plural "{count} holdings unpriced"
 msgstr[0] ""
 msgstr[1] ""
 
-#: extension.js:703
+#: extension.js:760
 msgid "Range {low} to {high} {quote} per {base} · now {now}"
 msgstr ""
 
-#: extension.js:723
+#: extension.js:798
 #, javascript-format
 msgid "{share}% of pool"
 msgstr ""
 
-#: extension.js:728
+#: extension.js:803
 msgid "in range"
 msgstr ""
 
-#: extension.js:728
+#: extension.js:803
 msgid "out of range"
 msgstr ""
 
-#: extension.js:730
+#: extension.js:805
 msgid "staked in farm"
 msgstr ""
 
-#: extension.js:730
+#: extension.js:805
 msgid "incl. farm stake"
 msgstr ""
 
@@ -259,41 +259,51 @@ msgid ""
 msgstr ""
 
 #: prefs.js:190
-msgid "Notify when a position leaves its range"
+msgid "Show token logos"
 msgstr ""
 
 #: prefs.js:191
 msgid ""
-"A concentrated-liquidity position stops earning fees outside its price range"
+"Logos ship with the extension, for the most used tokens; nothing is "
+"downloaded"
 msgstr ""
 
 #: prefs.js:197
+msgid "Notify when a position leaves its range"
+msgstr ""
+
+#: prefs.js:198
+msgid ""
+"A concentrated-liquidity position stops earning fees outside its price range"
+msgstr ""
+
+#: prefs.js:204
 msgid "Top-bar pinned target"
 msgstr ""
 
-#: prefs.js:198 prefs.js:207
+#: prefs.js:205 prefs.js:214
 msgid "Current: {target}"
 msgstr ""
 
-#: prefs.js:201
+#: prefs.js:208
 msgid "Reset to Total"
 msgstr ""
 
-#: prefs.js:214
+#: prefs.js:221
 msgid "API Endpoints (Advanced)"
 msgstr ""
 
-#: prefs.js:215
+#: prefs.js:222
 msgid ""
 "Change these to use your own Algorand node. Your addresses are sent to the "
 "algod node."
 msgstr ""
 
-#: prefs.js:220
+#: prefs.js:227
 msgid "Algod REST URL"
 msgstr ""
 
-#: prefs.js:220
+#: prefs.js:227
 msgid "Pact API v1 URL"
 msgstr ""
 

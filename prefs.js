@@ -186,6 +186,13 @@ export default class PactPoolsPreferences extends ExtensionPreferences {
         settings.bind('wallet-row-min-usd', minUsdRow, 'value', Gio.SettingsBindFlags.DEFAULT);
         displayGroup.add(minUsdRow);
 
+        const logosRow = new Adw.SwitchRow({
+            title: _('Show token logos'),
+            subtitle: _('Logos ship with the extension, for the most used tokens; nothing is downloaded'),
+        });
+        settings.bind('show-token-logos', logosRow, 'active', Gio.SettingsBindFlags.DEFAULT);
+        displayGroup.add(logosRow);
+
         const rangeRow = new Adw.SwitchRow({
             title: _('Notify when a position leaves its range'),
             subtitle: _('A concentrated-liquidity position stops earning fees outside its price range'),

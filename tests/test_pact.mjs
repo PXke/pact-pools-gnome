@@ -32,6 +32,9 @@ import {
     redactUrl,
     resolvePanelDisplay,
     sha512_256,
+    portfolioShares,
+    RANGE_BAR_BAND,
+    rangeBarMarker,
     trackRangeChanges,
     walletSetId,
 } from '../lib/pact.js';
@@ -683,4 +686,28 @@ test('positions in pools without a TVL or LP supply are counted as unpriced, not
     });
     assert.deepEqual(portfolio.positions, []);
     assert.equal(portfolio.unpricedCount, 3);
+});
+
+test('portfolioShares gives each non-empty part its share of the total', () => {
+    const shares = portfolioShares({wallet: 50, liquidity: 30, farms: 20, rewards: 0});
+    assert.deepEqual(shares.map(part => part.key), ['wallet', 'liquidity', 'farms']);
+    assert.deepEqual(shares.map(part => part.share), [0.5, 0.3, 0.2]);
+    assert.deepEqual(portfolioShares({wallet: 0, liquidity: 0, farms: 0, rewards: 0}), []);
+});
+
+test('rangeBarMarker places the price against the range on a log scale', () => {
+    const {start, end} = RANGE_BAR_BAND;
+    assert.equal(rangeBarMarker({low: 1, high: 4, now: 1}), start);
+    assert.equal(rangeBarMarker({low: 1, high: 4, now: 4}), end);
+    assert.equal(rangeBarMarker({low: 1, high: 4, now: 2}), 0.5);
+    // Outside the range the marker leaves the band, and far outside it stops near the edge.
+    assert.ok(rangeBarMarker({low: 1, high: 4, now: 0.8}) < start);
+    assert.ok(rangeBarMarker({low: 1, high: 4, now: 5}) > end);
+    assert.equal(rangeBarMarker({low: 1, high: 4, now: 1e9}), 0.97);
+    assert.equal(rangeBarMarker({low: 1, high: 4, now: 1e-9}), 0.03);
+    // A very wide range keeps the marker inside the band.
+    const wide = rangeBarMarker({low: 1e-6, high: 1e6, now: 3});
+    assert.ok(wide > start && wide < end);
+    for (const bad of [{low: 0, high: 4, now: 1}, {low: 4, high: 4, now: 4}, {low: 1, high: Infinity, now: 2}, {low: 1, high: 4, now: 0}])
+        assert.equal(rangeBarMarker(bad), null);
 });
