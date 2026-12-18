@@ -32,6 +32,22 @@
       <summary>Privacy mode in top bar</summary>
       <description>Show only "pact.fi" in the top bar and hide all dollar amounts and APR until the menu is clicked.</description>
     </key>
+    <key name="wallet-row-min-usd" type="i">
+      <default>1</default>
+      <range min="0" max="100000"/>
+      <summary>Smallest wallet holding listed</summary>
+      <description>Wallet holdings worth less than this many dollars share one line in the menu. They always count in the total.</description>
+    </key>
+    <key name="notify-out-of-range" type="b">
+      <default>true</default>
+      <summary>Notify when a position leaves its range</summary>
+      <description>Show a notification when a concentrated-liquidity position that was in range stops earning because the price left its range.</description>
+    </key>
+    <key name="value-history" type="(sa(dd))">
+      <default>('', [])</default>
+      <summary>Recent portfolio totals</summary>
+      <description>Written by the extension, not a preference: an id of the wallet set and up to two days of hourly totals (unix time, US dollars), used to show the change over the last day.</description>
+    </key>
     <key name="algod-url" type="s">
       <default>'https://mainnet-api.algonode.cloud'</default>
       <summary>Algorand MainNet algod API base URL</summary>

@@ -11,24 +11,35 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
-import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
+import {Extension, gettext as _, ngettext} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {CancelledError, loadPortfolio} from './lib/loader.js';
 import {
+    changeSinceYesterday,
+    fill,
+    foldSmallRows,
+    formatChange,
     formatFarmRewards,
     formatPct,
+    formatPrice,
     formatTokenAmount,
     formatUsd,
     isValidAlgorandAddress,
+    recordTotal,
     redactUrl,
     resolvePanelDisplay,
+    trackRangeChanges,
+    walletSetId,
 } from './lib/pact.js';
+import {TOKEN_LOGO_IDS} from './lib/tokenLogos.js';
 
 const NETWORK_SETTLE_S = 5;
 const MENU_STALE_REFRESH_S = 60;
 const USER_AGENT = 'gnome-pact-pools/1.0';
+const LOGO_SIZE = 16;
 // Order of the portfolio sections in the dropdown.
-const POSITION_KINDS = ['liquidity', 'farm', 'wallet'];
+const N_ = text => text;
+const POSITION_SECTIONS = [['liquidity', N_('Liquidity')], ['farm', N_('Farms')], ['wallet', N_('Wallet')]];
 
 function timeNow() {
     return GLib.DateTime.new_now_local().format('%H:%M');
@@ -40,6 +51,7 @@ export default class PactPoolsExtension extends Extension {
         this._session = new Soup.Session({timeout: 20, user_agent: USER_AGENT});
         this._cancellable = null;
         this._portfolio = null;
+        this._rangeByPool = new Map();
         this._lastUpdatedAt = 0;
         this._lastUpdatedLabel = '';
         this._lastError = '';
@@ -128,12 +140,14 @@ export default class PactPoolsExtension extends Extension {
         this._valueLabel = null;
         this._aprLabel = null;
         this._portfolio = null;
+        this._rangeByPool = null;
     }
 
     _connectSettings() {
         const onDisplayChange = () => this._renderAll();
         const onDataChange = () => {
             this._portfolio = null;
+            this._rangeByPool.clear();
             this._lastError = '';
             this._renderAll();
             if (this._getWallets().length > 0)
@@ -141,7 +155,7 @@ export default class PactPoolsExtension extends Extension {
         };
         const onIntervalChange = () => this._resetTimer();
 
-        for (const key of ['pinned-target', 'show-apr-in-panel', 'compact-panel-usd', 'privacy-mode']) {
+        for (const key of ['pinned-target', 'show-apr-in-panel', 'compact-panel-usd', 'privacy-mode', 'wallet-row-min-usd']) {
             this._settingsIds.push(
                 this._settings.connect(`changed::${key}`, onDisplayChange)
             );
@@ -268,6 +282,17 @@ export default class PactPoolsExtension extends Extension {
                 return;
 
             this._portfolio = portfolio;
+            // With part of the data missing, a position can look out of range only because a read failed.
+            const leftRange = portfolio.partial ? [] : trackRangeChanges(this._rangeByPool, portfolio);
+            if (leftRange.length > 0 && this._settings.get_boolean('notify-out-of-range')) {
+                Main.notify(
+                    fill(_('Pact: {pools} out of range'), {pools: leftRange.join(', ')}),
+                    _('The position has stopped earning trading fees until the price returns to its range.')
+                );
+            }
+            // A partial total would make a false change tomorrow, so it is not recorded.
+            if (!portfolio.partial)
+                this._recordTotal(wallets, portfolio.totalUsd);
             this._lastUpdatedAt = GLib.get_monotonic_time() / 1_000_000;
             this._lastUpdatedLabel = timeNow();
             this._lastError = '';
@@ -293,6 +318,26 @@ export default class PactPoolsExtension extends Extension {
         }
     }
 
+    _readHistory() {
+        const [walletsId, samples] = this._settings.get_value('value-history').recursiveUnpack();
+        return {walletsId, samples};
+    }
+
+    _recordTotal(wallets, totalUsd) {
+        const before = this._readHistory();
+        const after = recordTotal(before, {
+            walletsId: walletSetId(wallets),
+            now: Math.floor(Date.now() / 1000),
+            totalUsd,
+        });
+        if (after.walletsId !== before.walletsId || after.samples.at(-1)[0] !== before.samples.at(-1)?.[0]) {
+            this._settings.set_value(
+                'value-history',
+                new GLib.Variant('(sa(dd))', [after.walletsId, after.samples])
+            );
+        }
+    }
+
     _renderAll() {
         this._renderPanel();
         this._renderMenu();
@@ -305,6 +350,10 @@ export default class PactPoolsExtension extends Extension {
         const wallets = this._getWallets();
         const actorBox = this._titleLabel.get_parent();
         const privacyMode = this._settings.get_boolean('privacy-mode');
+        if (this._portfolio?.positions.some(pos => pos.inRange === false))
+            actorBox.add_style_class_name('pact-out-of-range');
+        else
+            actorBox.remove_style_class_name('pact-out-of-range');
 
         if (privacyMode) {
             this._titleLabel.set_text('pact.fi');
@@ -321,7 +370,7 @@ export default class PactPoolsExtension extends Extension {
 
         if (wallets.length === 0) {
             this._titleLabel.set_text('Pact:');
-            this._valueLabel.set_text('Set wallet');
+            this._valueLabel.set_text(_('Set wallet'));
             this._valueLabel.show();
             this._aprLabel.set_text('');
             this._aprLabel.hide();
@@ -331,7 +380,7 @@ export default class PactPoolsExtension extends Extension {
 
         if (!this._portfolio) {
             this._titleLabel.set_text('Pact');
-            this._valueLabel.set_text(this._lastError ? 'Error' : '…');
+            this._valueLabel.set_text(this._lastError ? _('Error') : '…');
             this._valueLabel.show();
             this._aprLabel.set_text('');
             this._aprLabel.hide();
@@ -382,13 +431,13 @@ export default class PactPoolsExtension extends Extension {
         const wallets = this._getWallets();
         if (wallets.length === 0) {
             const empty = new PopupMenu.PopupMenuItem(
-                'Add your Algorand address in Preferences to track Pact.fi pools.',
+                _('Add your Algorand address in Preferences to track Pact.fi pools.'),
                 {reactive: false}
             );
             empty.label.add_style_class_name('pact-empty-label');
             menu.addMenuItem(empty);
             menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
-            menu.addAction('Open Preferences', () => this.openPreferences());
+            menu.addAction(_('Open Preferences'), () => this.openPreferences());
             return;
         }
 
@@ -399,7 +448,9 @@ export default class PactPoolsExtension extends Extension {
 
         if (!this._portfolio) {
             const loading = new PopupMenu.PopupMenuItem(
-                this._lastError ? `Fetch failed: ${this._lastError}` : 'Loading Pact pools…',
+                this._lastError
+                    ? fill(_('Fetch failed: {error}'), {error: this._lastError})
+                    : _('Loading Pact pools…'),
                 {reactive: false}
             );
             loading.label.add_style_class_name('pact-status-label');
@@ -407,41 +458,44 @@ export default class PactPoolsExtension extends Extension {
         } else {
             // Hint header
             const hintText = this._portfolio.partial
-                ? 'Click a pool or farm to pin it in the top bar · partial total'
-                : 'Click a pool or farm to pin it in the top bar';
+                ? _('Click a pool or farm to pin it in the top bar · partial total')
+                : _('Click a pool or farm to pin it in the top bar');
             const hint = new PopupMenu.PopupMenuItem(hintText, {reactive: false});
             hint.label.add_style_class_name('pact-menu-section-hint');
             menu.addMenuItem(hint);
 
             // Total portfolio row (clickable to pin 'total')
             menu.addMenuItem(this._buildTotalRow(resolved === 'total'));
-            menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
 
             if (this._portfolio.positions.length === 0) {
+                menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
                 const none = new PopupMenu.PopupMenuItem(
-                    'No Pact.fi positions found for configured wallet(s).',
+                    _('No Pact.fi positions found for configured wallet(s).'),
                     {reactive: false}
                 );
                 none.label.add_style_class_name('pact-empty-label');
                 menu.addMenuItem(none);
-            } else {
-                const sections = POSITION_KINDS
-                    .map(kind => this._portfolio.positions.filter(pos => pos.kind === kind))
-                    .filter(rows => rows.length > 0);
-                sections.forEach((rows, index) => {
-                    if (index > 0)
-                        menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
-                    for (const pos of rows)
-                        menu.addMenuItem(this._buildPoolRow(pos, resolved === pos.poolId));
-                });
             }
-            if (this._portfolio.smallWalletUsd > 0) {
-                const small = new PopupMenu.PopupMenuItem(
-                    `Smaller wallet holdings · ${formatUsd(this._portfolio.smallWalletUsd)}`,
-                    {reactive: false}
-                );
-                small.label.add_style_class_name('pact-status-label');
-                menu.addMenuItem(small);
+            const minUsd = this._settings.get_int('wallet-row-min-usd');
+            for (const [kind, title] of POSITION_SECTIONS) {
+                const ofKind = this._portfolio.positions.filter(pos => pos.kind === kind);
+                if (ofKind.length === 0)
+                    continue;
+                menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem(_(title)));
+                const {rows, foldedCount, foldedUsd} = foldSmallRows(ofKind, minUsd);
+                for (const pos of rows)
+                    menu.addMenuItem(this._buildPoolRow(pos, resolved === pos.poolId));
+                if (foldedCount > 0) {
+                    const small = new PopupMenu.PopupMenuItem(
+                        fill(
+                            ngettext('{count} holding under {limit} · {value}', '{count} holdings under {limit} · {value}', foldedCount),
+                            {count: foldedCount, limit: formatUsd(minUsd), value: formatUsd(foldedUsd)}
+                        ),
+                        {reactive: false}
+                    );
+                    small.label.add_style_class_name('pact-status-label');
+                    menu.addMenuItem(small);
+                }
             }
         }
 
@@ -450,15 +504,15 @@ export default class PactPoolsExtension extends Extension {
         // Status line
         const statusParts = [];
         if (this._lastUpdatedLabel)
-            statusParts.push(`Updated ${this._lastUpdatedLabel}`);
+            statusParts.push(fill(_('Updated {time}'), {time: this._lastUpdatedLabel}));
         if (this._portfolio) {
-            const n = this._portfolio.poolCount;
-            statusParts.push(`${n} pool${n === 1 ? '' : 's'}`);
+            const count = this._portfolio.poolCount;
+            statusParts.push(fill(ngettext('{count} pool', '{count} pools', count), {count}));
         }
         if (wallets.length > 1)
-            statusParts.push(`${wallets.length} wallets`);
+            statusParts.push(fill(ngettext('{count} wallet', '{count} wallets', wallets.length), {count: wallets.length}));
         if (this._stale && this._lastError)
-            statusParts.push('stale');
+            statusParts.push(_('stale'));
 
         if (statusParts.length > 0) {
             const statusItem = new PopupMenu.PopupMenuItem(statusParts.join(' · '), {
@@ -469,7 +523,7 @@ export default class PactPoolsExtension extends Extension {
         }
 
         const privacySwitch = new PopupMenu.PopupSwitchMenuItem(
-            'Hide amounts in top bar',
+            _('Hide amounts in top bar'),
             this._settings.get_boolean('privacy-mode')
         );
         privacySwitch.connect('toggled', (_item, state) => {
@@ -477,8 +531,8 @@ export default class PactPoolsExtension extends Extension {
         });
         menu.addMenuItem(privacySwitch);
 
-        menu.addAction('Refresh now', () => this._refresh('manual'));
-        menu.addAction('Preferences', () => this.openPreferences());
+        menu.addAction(_('Refresh now'), () => this._refresh('manual'));
+        menu.addAction(_('Preferences'), () => this.openPreferences());
     }
 
     _buildTotalRow(isPinned) {
@@ -503,7 +557,7 @@ export default class PactPoolsExtension extends Extension {
 
         const header = new St.BoxLayout({style_class: 'pact-pool-header', x_expand: true});
         header.add_child(new St.Label({
-            text: 'Total Portfolio',
+            text: _('Total Portfolio'),
             style_class: 'pact-pool-pair',
             x_expand: true,
         }));
@@ -513,29 +567,48 @@ export default class PactPoolsExtension extends Extension {
         }));
         vbox.add_child(header);
 
+        // A partial total is missing a part, so comparing it with yesterday would show a false loss.
+        const change = this._portfolio.partial ? null : changeSinceYesterday(this._readHistory(), {
+            walletsId: walletSetId(this._getWallets()),
+            now: Math.floor(Date.now() / 1000),
+            totalUsd: this._portfolio.totalUsd,
+        });
+        if (change) {
+            vbox.add_child(new St.Label({
+                text: formatChange(change, _),
+                style_class: change.usd < 0 ? 'pact-pool-sub pact-loss' : 'pact-pool-sub pact-gain',
+            }));
+        }
+
         // The APR is earned on the liquidity and farm positions only, so the line names that amount.
         const totals = this._portfolio.totals;
         const apr = formatPct(this._portfolio.weightedApr);
         if (apr) {
             vbox.add_child(new St.Label({
-                text: `${apr} APR on ${formatUsd(totals.liquidity + totals.farms)} in pools and farms`,
+                text: fill(_('{apr} APR on {value} in pools and farms'), {
+                    apr,
+                    value: formatUsd(totals.liquidity + totals.farms),
+                }),
                 style_class: 'pact-pool-sub',
             }));
         }
         const parts = [
-            `Wallet ${formatUsd(totals.wallet)}`,
-            `Liquidity ${formatUsd(totals.liquidity)}`,
-            `Farms ${formatUsd(totals.farms)}`,
+            `${_('Wallet')} ${formatUsd(totals.wallet)}`,
+            `${_('Liquidity')} ${formatUsd(totals.liquidity)}`,
+            `${_('Farms')} ${formatUsd(totals.farms)}`,
         ];
         if (totals.rewards > 0)
-            parts.push(`Rewards ${formatUsd(totals.rewards)}`);
+            parts.push(`${_('Rewards')} ${formatUsd(totals.rewards)}`);
         vbox.add_child(new St.Label({
             text: parts.join(' · '),
             style_class: 'pact-pool-sub',
         }));
         if (this._portfolio.unpricedCount > 0) {
             vbox.add_child(new St.Label({
-                text: `${this._portfolio.unpricedCount} holdings unpriced`,
+                text: fill(
+                    ngettext('{count} holding unpriced', '{count} holdings unpriced', this._portfolio.unpricedCount),
+                    {count: this._portfolio.unpricedCount}
+                ),
                 style_class: 'pact-pool-sub',
             }));
         }
@@ -548,7 +621,8 @@ export default class PactPoolsExtension extends Extension {
 
     // Liquidity and farm rows pin their pool or farm; wallet rows are informational only.
     _buildPoolRow(pos, isPinned) {
-        const pinnable = pos.kind !== 'wallet';
+        // A row without a value of its own (rewards left in an old farm) has nothing to pin.
+        const pinnable = pos.kind !== 'wallet' && pos.usdValue > 0;
         const item = new PopupMenu.PopupBaseMenuItem({activate: pinnable});
         const row = new St.BoxLayout({
             style_class: 'pact-row-box',
@@ -571,8 +645,16 @@ export default class PactPoolsExtension extends Extension {
 
         // Top line: pair + protocol/fee + USD + APR
         const header = new St.BoxLayout({style_class: 'pact-pool-header', x_expand: true});
-        const metaParts = [pos.protocolShort, pos.feeLabel].filter(Boolean);
+        const metaParts = [pos.protocolShort && _(pos.protocolShort), pos.feeLabel].filter(Boolean);
         const leftBox = new St.BoxLayout({style_class: 'pact-pool-header', x_expand: true});
+        // Logos ship with the extension, for the tokens behind most of Pact's liquidity.
+        for (const assetId of pos.logoAssetIds.filter(id => TOKEN_LOGO_IDS.has(id))) {
+            leftBox.add_child(new St.Icon({
+                gicon: Gio.FileIcon.new(this.dir.get_child(`icons/tokens/${assetId}.png`)),
+                icon_size: LOGO_SIZE,
+                style_class: 'pact-logo',
+            }));
+        }
         leftBox.add_child(new St.Label({
             text: pos.pairLabel,
             style_class: 'pact-pool-pair',
@@ -586,10 +668,13 @@ export default class PactPoolsExtension extends Extension {
         }
         header.add_child(leftBox);
 
-        header.add_child(new St.Label({
-            text: formatUsd(pos.usdValue),
-            style_class: 'pact-pool-usd',
-        }));
+        // An old farm row only carries rewards: its stake is valued with the pool.
+        if (pos.usdValue > 0) {
+            header.add_child(new St.Label({
+                text: formatUsd(pos.usdValue),
+                style_class: 'pact-pool-usd',
+            }));
+        }
         const aprStr = formatPct(pos.aprFraction);
         if (aprStr) {
             header.add_child(new St.Label({
@@ -606,31 +691,46 @@ export default class PactPoolsExtension extends Extension {
             ? `${formatTokenAmount(pos.amountA)} ${pos.symbolA}  +  ` +
               `${formatTokenAmount(pos.amountB)} ${pos.symbolB}`
             : `${formatTokenAmount(pos.amountA)} ${pos.symbolA}`;
-        vbox.add_child(new St.Label({
-            text: compText,
-            style_class: 'pact-pool-comp',
-        }));
+        if (pos.amountA > 0 || pos.amountB > 0) {
+            vbox.add_child(new St.Label({
+                text: compText,
+                style_class: 'pact-pool-comp',
+            }));
+        }
+
+        if (pos.priceLow !== undefined) {
+            vbox.add_child(new St.Label({
+                text: fill(_('Range {low} to {high} {quote} per {base} · now {now}'), {
+                    low: formatPrice(pos.priceLow),
+                    high: formatPrice(pos.priceHigh),
+                    quote: pos.symbolB,
+                    base: pos.symbolA,
+                    now: formatPrice(pos.priceNow),
+                }),
+                style_class: 'pact-pool-sub',
+            }));
+        }
 
         if (pos.rewards?.length > 0) {
             vbox.add_child(new St.Label({
-                text: formatFarmRewards(pos.rewards),
+                text: formatFarmRewards(pos.rewards, _),
                 style_class: 'pact-pool-sub',
             }));
         }
 
         // Pool share / TVL / staked metadata line (liquidity only)
         if (pos.kind === 'liquidity') {
-            const sharePct = (pos.share * 100) >= 0.01
-                ? `${(pos.share * 100).toFixed(2)}% of pool`
-                : `${(pos.share * 100).toFixed(4)}% of pool`;
+            const sharePct = fill(_('{share}% of pool'), {
+                share: (pos.share * 100).toFixed((pos.share * 100) >= 0.01 ? 2 : 4),
+            });
             const subParts = [sharePct, `TVL ${formatUsd(pos.tvlUsd, {compact: true})}`];
             if (pos.inRange !== undefined)
-                subParts.push(pos.inRange ? 'in range' : 'out of range');
+                subParts.push(pos.inRange ? _('in range') : _('out of range'));
             if (pos.hasStakedLp)
-                subParts.push(pos.stakedFraction >= 0.999 ? 'staked in farm' : 'incl. farm stake');
+                subParts.push(pos.stakedFraction >= 0.999 ? _('staked in farm') : _('incl. farm stake'));
             vbox.add_child(new St.Label({
                 text: subParts.join(' · '),
-                style_class: 'pact-pool-sub',
+                style_class: pos.inRange === false ? 'pact-pool-sub pact-warning' : 'pact-pool-sub',
             }));
         }
 

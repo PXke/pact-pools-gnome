@@ -7,23 +7,37 @@ import {
     assetIdsToPrice,
     base64ToBytes,
     bytesToBase64,
+    changeSinceYesterday,
     clmmLiquidityBoxName,
     clmmSharesBoxName,
     computePortfolio,
     decodeClmmPosition,
     decodeGlobalState,
+    decodeLegacyFarmState,
     factoryFarmHolding,
+    foldSmallRows,
+    formatChange,
+    hasLegacyStake,
     formatFarmRewards,
+    formatPrice,
     formatTokenAmount,
     formatUsd,
     isValidAlgorandAddress,
+    legacyFarmIdsToRead,
+    legacyFarmPending,
+    legacyFarmStakes,
     matchUserBoxNames,
     parseWalletAddresses,
+    recordTotal,
     redactUrl,
     resolvePanelDisplay,
     sha512_256,
+    trackRangeChanges,
+    walletSetId,
 } from '../lib/pact.js';
-import {CLMM_STATE, FLIP, algorandAddress, clmmBox, farmState} from './helpers.mjs';
+import {
+    CLMM_STATE, FLIP, OLD_FARM, OLD_FARM_GLOBAL, algorandAddress, clmmBox, farmState, legacyFarmEntries, oldFarmLocal,
+} from './helpers.mjs';
 
 const VALID_ADDR_1 = algorandAddress(new Uint8Array(32));
 const VALID_ADDR_2 = algorandAddress(new Uint8Array(32).fill(7));
@@ -197,10 +211,16 @@ test('decodeClmmPosition sums in-range ticks in both domains and reports range',
     assert.equal(pos.amountBRaw, 100);
     assert.equal(pos.priceRaw, 1);
     assert.equal(pos.inRange, true);
+    // With a range ratio of 2 a tick spans a factor 4 in price: tick 5 covers 1024 to 4096 and tick 7
+    // 16384 to 65536 of B per A; the flipped tick 1 covers 1/16 to 1/4. The range spans them all.
+    assert.equal(pos.priceLowRaw, 1 / 16);
+    assert.equal(pos.priceHighRaw, 65536);
 
     const above = decodeClmmPosition({globalState: CLMM_STATE, groups: [clmmGroup(0, [[7, 2560]])]});
     assert.equal(above.amountARaw, 10);
     assert.equal(above.inRange, false);
+    assert.equal(above.priceLowRaw, 16384);
+    assert.equal(above.priceHighRaw, 65536);
 
     // Liquidity on both sides of the active tick but none on it: not earning, so not in range.
     const gap = decodeClmmPosition({globalState: CLMM_STATE, groups: [clmmGroup(0, [[4, 6400], [7, 2560]])]});
@@ -271,6 +291,11 @@ test('computePortfolio values a CLMM position as share of pool TVL and skips APR
     assert.ok(Math.abs(portfolio.totalUsd - 500) < 1e-9);
     assert.equal(position.aprFraction, 0.2);
     assert.equal(position.hasStakedLp, false);
+    assert.deepEqual([position.priceLow, position.priceNow, position.priceHigh], [1 / 16, 1, 65536]);
+    assert.deepEqual(
+        [0.08911041, 0.1039905, 1.23456, 123.456, 15230.4, 0.000000123456, 2].map(formatPrice),
+        ['0.08911', '0.104', '1.235', '123.5', '15,230', '0.0000001235', '2']
+    );
 
     const outOfRange = decodeClmmPosition({globalState: CLMM_STATE, groups: [clmmGroup(0, [[7, 2560]])]});
     const idle = computePortfolio({accounts: [], pools: [pool], clmmPositions: [{poolId: '42', ...outOfRange}]});
@@ -464,10 +489,16 @@ test('wallet holdings exclude pool LP tokens and unpriced assets, fold dust, and
 
     const portfolio = computePortfolio({accounts, pools: [LP_POOL], factoryFarms: [], assetRows});
     const wallet = portfolio.positions.filter(p => p.kind === 'wallet');
-    assert.deepEqual(wallet.map(p => p.pairLabel), ['TOK', 'ALGO']); // sorted by USD value
-    assert.equal(wallet[0].usdValue, 3);
-    assert.equal(wallet[1].usdValue, 1);
-    assert.equal(portfolio.smallWalletUsd, 0.5);
+    assert.deepEqual(wallet.map(p => p.pairLabel), ['TOK', 'ALGO', 'DUST']); // sorted by USD value
+    assert.deepEqual(wallet.map(p => p.usdValue), [3, 1, 0.5]);
+    // The menu lists holdings from 1 USD and gives the rest one line; a limit of 0 lists everything.
+    const folded = foldSmallRows(wallet, 1);
+    assert.deepEqual(folded.rows.map(p => p.pairLabel), ['TOK', 'ALGO']);
+    assert.deepEqual([folded.foldedCount, folded.foldedUsd], [1, 0.5]);
+    assert.equal(foldSmallRows(wallet, 0).foldedCount, 0);
+    assert.deepEqual(wallet.map(p => p.logoAssetIds), [['900'], ['0'], ['666']]);
+    // Liquidity and farm rows are never folded.
+    assert.equal(foldSmallRows([{kind: 'liquidity', usdValue: 0.2}], 1).rows.length, 1);
     assert.equal(portfolio.unpricedCount, 1);
     assert.equal(portfolio.totals.wallet, 4.5);
     assert.equal(portfolio.totals.liquidity, 500); // the LP token is valued once, as liquidity
@@ -498,6 +529,101 @@ test('totals add wallet, liquidity and farm values and APR weights only earning 
     assert.ok(Math.abs(portfolio.weightedApr - 0.175) < 1e-9);
     assert.equal(portfolio.poolCount, 1);
     assert.equal(portfolio.partial, true);
+});
+
+test('a position is reported once when it leaves its range, and not when it could not be read', () => {
+    const portfolio = (...clmm) => ({
+        positions: [{poolId: '500', pairLabel: 'ALGO/USDC'}, ...clmm.map(([poolId, inRange]) => (
+            {poolId, pairLabel: `POOL${poolId}`, inRange}
+        ))],
+    });
+    const rangeByPool = new Map();
+    // First sight of an out-of-range position is not a change.
+    assert.deepEqual(trackRangeChanges(rangeByPool, portfolio(['1', true], ['2', false])), []);
+    assert.deepEqual(trackRangeChanges(rangeByPool, portfolio(['1', false], ['2', false])), ['POOL1']);
+    assert.deepEqual(trackRangeChanges(rangeByPool, portfolio(['1', false], ['2', true])), []);
+    // Pool 2 is missing from a partial refresh, then comes back out of range.
+    assert.deepEqual(trackRangeChanges(rangeByPool, portfolio(['1', true])), []);
+    assert.deepEqual(trackRangeChanges(rangeByPool, portfolio(['1', true], ['2', false])), ['POOL2']);
+});
+
+test('the change of the total is measured against a sample at least a day old, for the same wallets', () => {
+    const HOUR = 3600;
+    const id = walletSetId([VALID_ADDR_1, VALID_ADDR_2]);
+    assert.equal(id, walletSetId([VALID_ADDR_2, VALID_ADDR_1]));
+    assert.notEqual(id, walletSetId([VALID_ADDR_1]));
+    assert.match(id, /^[0-9a-f]{16}$/);
+
+    let history = {walletsId: '', samples: []};
+    const at = (hour, totalUsd) => ({walletsId: id, now: 1_000_000 + hour * HOUR, totalUsd});
+    history = recordTotal(history, at(0, 1000));
+    history = recordTotal(history, at(0.5, 1500)); // within the hour: not kept
+    history = recordTotal(history, at(1, 1100));
+    assert.deepEqual(history.samples.map(([, total]) => total), [1000, 1100]);
+
+    // No sample is a day old yet.
+    assert.equal(changeSinceYesterday(history, at(23, 1200)), null);
+    // At hour 25.5 the samples of hour 0 and hour 1 are both a day old: the more recent one counts.
+    const change = changeSinceYesterday(history, at(25.5, 1210));
+    assert.ok(Math.abs(change.usd - 110) < 1e-9);
+    assert.ok(Math.abs(change.fraction - 0.1) < 1e-9);
+    assert.equal(change.hours, 25);
+    assert.equal(formatChange(change), '+$110.00 (+10.0%) in 25 h');
+    assert.equal(formatChange({usd: -42.5, fraction: -0.034, hours: 24}), '-$42.50 (-3.4%) in 24 h');
+
+    // Samples older than two days are dropped; other wallets start a new history.
+    history = recordTotal(history, at(48.5, 900));
+    assert.deepEqual(history.samples.map(([, total]) => total), [1100, 900]);
+    assert.equal(changeSinceYesterday(history, {...at(49, 900), walletsId: 'other'}), null);
+    assert.deepEqual(recordTotal(history, {...at(49, 5), walletsId: 'other'}).samples, [[1_000_000 + 49 * HOUR, 5]]);
+});
+
+test('old farm rewards add what is credited, the index gain on the stake and the share released since', () => {
+    const farmState = decodeLegacyFarmState(OLD_FARM_GLOBAL);
+    const accounts = [{'apps-local-state': [{id: 800, 'key-value': oldFarmLocal()}]}];
+    const [accountState] = legacyFarmStakes(accounts, [OLD_FARM]);
+    assert.deepEqual(legacyFarmIdsToRead(accounts, [OLD_FARM]), ['800']);
+    assert.equal(hasLegacyStake(accounts), true);
+    const pending = now => legacyFarmPending(farmState, accountState, now).map(reward => [reward.assetId, reward.raw]);
+
+    // Index gain (3.5 - 1) * 1000 = 2500 RWD units. Half the period has run and the stake is a quarter
+    // of the farm: 0.25 * 8000 * 0.5 = 1000 RWD units and 0.25 * 400 * 0.5 = 50 microALGO.
+    assert.deepEqual(pending(5050), [['950', 10n + 2500n + 1000n], ['0', 7n + 50n]]);
+    // After the period nothing more is released while no next period is set.
+    assert.deepEqual(pending(9000), [['950', 10n + 2500n + 2000n], ['0', 7n + 100n]]);
+    // With a next period of 400 s releasing 1600 RWD units, 200 s into it: 0.25 * 1600 * 0.5 = 200 more.
+    const withNext = decodeLegacyFarmState([...OLD_FARM_GLOBAL, ...legacyFarmEntries({NextDuration: 400})]);
+    assert.deepEqual(
+        legacyFarmPending(withNext, accountState, 5300).map(reward => reward.raw),
+        [10n + 2500n + 2000n + 200n, 107n]
+    );
+    assert.throws(() => decodeLegacyFarmState([]), /missing RewardAssetIDs/);
+
+    // In the portfolio: 35.10 RWD at 2 USD and 0.000057 ALGO at 0.5 USD count as rewards, on a row
+    // that is itself worth nothing because the staked LP tokens are valued with their pool.
+    const assetRows = [
+        {assetId: '0', decimals: 6, symbol: 'ALGO', usdPrice: 0.5},
+        {assetId: '950', decimals: 2, symbol: 'RWD', usdPrice: 2},
+    ];
+    assert.ok(assetIdsToPrice({accounts, pools: [], farms: [OLD_FARM]}).includes('950'));
+    const portfolio = computePortfolio({
+        accounts, pools: [], farms: [OLD_FARM], legacyFarmStates: new Map([['800', farmState]]), assetRows, now: 5050,
+    });
+    const [row] = portfolio.positions;
+    assert.equal(row.protocolShort, 'Old farm');
+    assert.equal(row.usdValue, 0);
+    assert.deepEqual(row.rewards.map(reward => [reward.symbol, reward.amount]), [['RWD', 35.1], ['ALGO', 0.000057]]);
+    assert.ok(Math.abs(portfolio.totals.rewards - (70.2 + 0.0000285)) < 1e-9);
+    assert.equal(portfolio.totals.farms, 0);
+
+    // Stake withdrawn: only what was credited remains, and no farm state is needed for it.
+    const left = [{'apps-local-state': [{id: 800, 'key-value': oldFarmLocal({Staked: 0})}]}];
+    assert.deepEqual(legacyFarmIdsToRead(left, [OLD_FARM]), []);
+    assert.equal(hasLegacyStake(left), true);
+    const leftover = computePortfolio({accounts: left, pools: [], farms: [OLD_FARM], assetRows, now: 5050});
+    assert.deepEqual(leftover.positions[0].rewards.map(reward => reward.amount), [0.1, 0.000007]);
+    // A stake whose farm state could not be read shows no reward row, not a wrong one.
+    assert.equal(computePortfolio({accounts, pools: [], farms: [OLD_FARM], assetRows, now: 5050}).positions.length, 0);
 });
 
 test('redactUrl never exposes an account address or a box name', () => {
@@ -551,7 +677,9 @@ test('positions in pools without a TVL or LP supply are counted as unpriced, not
             {...pool, poolId: '2', lpToken: {assetId: '12', decimals: 6}, totalLpSupply: '0', tvlUsd: 50},
             {...pool, poolId: '3', protocol: 'concentrated_liquidity', tvlUsd: 0},
         ],
-        clmmPositions: [{poolId: '3', amountARaw: 10, amountBRaw: 10, priceRaw: 1, inRange: true}],
+        clmmPositions: [{
+            poolId: '3', amountARaw: 10, amountBRaw: 10, priceRaw: 1, priceLowRaw: 0.5, priceHighRaw: 2, inRange: true,
+        }],
     });
     assert.deepEqual(portfolio.positions, []);
     assert.equal(portfolio.unpricedCount, 3);

@@ -64,3 +64,48 @@ export function farmState(overrides = {}) {
         ...overrides,
     };
 }
+
+// State entries of an old farm as algod returns them (global or local state): numbers become uints,
+// arrays become byte strings of big-endian uint64 values.
+export function legacyFarmEntries(fields) {
+    return Object.entries(fields).map(([name, value]) => {
+        const key = Buffer.from(name).toString('base64');
+        if (!Array.isArray(value))
+            return {key, value: {type: 2, uint: value}};
+        const bytes = Buffer.alloc(8 * value.length);
+        value.forEach((item, index) => bytes.writeBigUInt64BE(BigInt(item), 8 * index));
+        return {key, value: {type: 1, bytes: bytes.toString('base64')}};
+    });
+}
+
+// An old farm on LP token 700 paying RWD (asset 950, 2 decimals) and ALGO. Its reward index is 3.5 RWD
+// units per staked unit; 4,000 units are staked; a 100-second period releasing 8,000 RWD units and
+// 400 microALGO started at second 5000.
+export const OLD_FARM = {
+    farmId: '800',
+    name: 'ALGO/USDC',
+    legacy: {stakedAssetId: '700', rewardAssetIds: ['950', '0']},
+    rewards: [
+        {token: {assetId: '950', symbol: 'RWD', decimals: 2}},
+        {token: {assetId: '0', symbol: 'ALGO', decimals: 6}},
+    ],
+    pool: {lpToken: {assetId: '700', decimals: 6}},
+};
+export const OLD_FARM_GLOBAL = legacyFarmEntries({
+    RewardAssetIDs: [950, 0],
+    TotalStaked: 4000,
+    Duration: 100,
+    UpdatedAt: 5000,
+    PendingRewards: [8000, 400],
+    NextRewards: [1600, 0],
+    RPT: [3, 0],
+    RPT_frac: [2n ** 63n, 0],
+});
+// An account with 1,000 units staked since the index was 1, already credited 10 RWD units and 7 microALGO.
+export const oldFarmLocal = (overrides = {}) => legacyFarmEntries({
+    Staked: 1000,
+    AccruedRewards: [10, 7],
+    RPT: [1, 0],
+    RPT_frac: [0, 0],
+    ...overrides,
+});

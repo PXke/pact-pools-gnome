@@ -10,7 +10,7 @@ import {
     clmmSharesBoxName,
     clmmUserBoxPrefix,
 } from '../lib/pact.js';
-import {CLMM_STATE, algorandAddress, clmmBox, farmState} from './helpers.mjs';
+import {CLMM_STATE, OLD_FARM, OLD_FARM_GLOBAL, algorandAddress, clmmBox, farmState, oldFarmLocal} from './helpers.mjs';
 
 const WALLET = algorandAddress(new Uint8Array(32).fill(1));
 const PACT = 'https://pact.test/api/v1';
@@ -124,6 +124,10 @@ function fakeFetch(world, {fail = () => false, ignorePrefix = false} = {}) {
             return world.account;
         if (path === '/api/v1/factory-farms')
             return {data: world.factoryFarms};
+        if (path === '/api/v1/farms')
+            return {data: [OLD_FARM], meta: {page: {hasMore: false}}};
+        if (path === `/v2/applications/${OLD_FARM.farmId}`)
+            return {params: {'global-state': OLD_FARM_GLOBAL}};
         if (path === '/api/v1/pools/by-lp') {
             const rows = [world.lpPool, ...world.morePools].filter(pool => ids.includes(pool.lpToken.assetId));
             return {data: rows.map(({poolId, lpToken}) => ({poolId, lpToken}))};
@@ -180,6 +184,31 @@ test('loadPortfolio values wallet, LP, farm and CLMM positions from the two APIs
     // The LP token is not priced as a wallet asset, and no list is downloaded that the wallet does not need.
     assert.ok(!requests.some(url => url.includes('/farms?')), 'legacy farm list fetched without a legacy stake');
     assert.ok(!requests.some(url => url.includes('/assets?') && /[=,]700(,|$)/.test(url)));
+});
+
+test('rewards in an old farm are read from its state on chain, and only with a stake still in it', async () => {
+    const world = chainAndApi();
+    world.account['apps-local-state'].push({id: Number(OLD_FARM.farmId), 'key-value': oldFarmLocal()});
+    const staked = fakeFetch(world);
+    const portfolio = await load(staked.fetchJson);
+    // 10 credited + (3.5 - 1) * 1000 index gain = 2,510 units = 25.10 RWD at 0.1 USD, and 7 microALGO
+    // at 0.5 USD, on top of the 0.5 USD of the factory farm.
+    near(portfolio.totals.rewards, 0.5 + 2.51 + 0.0000035);
+    assert.deepEqual(byId(portfolio)[OLD_FARM.farmId].rewards.map(reward => reward.amount), [25.1, 0.000007]);
+    // The 1,000 staked LP units are valued with their pool: 0.001 LP at 500 USD.
+    near(byId(portfolio)['500'].usdValue, 500.5);
+    assert.equal(portfolio.partial, false);
+
+    const unreadable = fakeFetch(world, {fail: url => url.pathname === `/v2/applications/${OLD_FARM.farmId}`});
+    const partial = await load(unreadable.fetchJson);
+    near(partial.totals.rewards, 0.5);
+    assert.equal(partial.partial, true);
+
+    world.account['apps-local-state'].at(-1)['key-value'] = oldFarmLocal({Staked: 0});
+    const withdrawn = fakeFetch(world);
+    // Only the credited 10 units (0.10 RWD) and 7 microALGO remain.
+    near((await load(withdrawn.fetchJson)).totals.rewards, 0.5 + 0.01 + 0.0000035);
+    assert.ok(!withdrawn.requests.some(url => url.includes(`/v2/applications/${OLD_FARM.farmId}`)));
 });
 
 test('an unreadable CLMM pool or price list leaves the rest and marks the total partial', async () => {

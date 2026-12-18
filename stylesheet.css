@@ -20,6 +20,23 @@
     font-variant-numeric: tabular-nums;
 }
 
+.pact-out-of-range .pact-panel-title {
+    color: #f5c211;
+    opacity: 1;
+}
+
+.pact-gain {
+    color: #57e389;
+}
+
+.pact-loss {
+    color: #ff7b63;
+}
+
+.pact-warning {
+    color: #f5c211;
+}
+
 .pact-stale {
     opacity: 0.55;
 }
@@ -50,6 +67,10 @@
 
 .pact-pool-header {
     spacing: 8px;
+}
+
+.pact-logo {
+    margin-right: 2px;
 }
 
 .pact-pool-pair {

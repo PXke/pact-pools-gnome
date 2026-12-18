@@ -10,16 +10,20 @@ Not affiliated with Pact.
 
 The total is **Wallet + Liquidity + Farms + Rewards**, the same four parts as Pact's own portfolio page.
 
-- **Liquidity**: your share of each pool, with both token amounts, pool share, TVL, fee and APR. This covers constant-product, stableswap and weighted pools (through their LP tokens, including LP tokens staked in a farm) and concentrated-liquidity pools (decoded from the chain, earned fees included, marked in range or out of range).
+- **Liquidity**: your share of each pool, with both token amounts, pool share, TVL, fee and APR. This covers constant-product, stableswap and weighted pools (through their LP tokens, including LP tokens staked in a farm) and concentrated-liquidity pools (decoded from the chain, earned fees included).
+- **Concentrated-liquidity range**: the lowest and highest price at which your position has liquidity, and the current price. When the position leaves its range it stops earning: the row and the top bar turn amber, and you get one notification (it can be turned off).
 - **Farms**: your stake in Pact's farms, with the farm's APR.
-- **Rewards**: what each farm lets you claim right now, computed with the farm contract's own arithmetic up to the moment of the refresh.
-- **Wallet**: ALGO and tokens at Pact's prices. Holdings under $1 are added to the wallet total without a row of their own.
+- **Rewards**: what each farm lets you claim right now, computed with Pact's own arithmetic up to the moment of the refresh. This includes rewards never claimed from Pact's old, ended farms.
+- **Token logos** next to the pairs and holdings, for the most used tokens.
+- **Wallet**: ALGO and tokens at Pact's prices. Holdings under $1 share one line (the limit is a setting) and always count in the total.
+- **Change over the last day**: the total compared with what it was about 24 hours ago, once the extension has run that long.
 
 Click a pool or farm in the menu to pin it to the top bar instead of the total. Privacy mode hides every amount in the top bar until you open the menu.
 
+The interface is in English and French. To add a language, copy `po/pact-pools@pxke.me.pot` to `po/<language>.po`, translate it and open a pull request.
+
 ### What it does not count
 
-- **Rewards left in Pact's old farms.** Those farms have all ended; rewards never claimed from them are not shown.
 - **Assets without a price.** They are counted ("N holdings unpriced") and left out of the total, as on Pact's page.
 - A concentrated-liquidity position counts as **in range** only when it has liquidity on the pool's active tick, and its APR is counted only then.
 
@@ -27,7 +31,7 @@ If part of the data cannot be loaded, the total is computed from the rest and th
 
 ## Privacy
 
-The extension has no analytics and stores nothing but its settings. On every refresh it contacts two services, both configurable in Preferences:
+The extension has no analytics. Besides its settings it stores one thing, in the same place: up to two days of hourly portfolio totals, used for the change over the last day, next to a short fingerprint of the address list (not the addresses). Changing the addresses starts it again. On every refresh it contacts two services, both configurable in Preferences:
 
 | Service | Default | What it receives |
 | --- | --- | --- |
@@ -36,13 +40,29 @@ The extension has no analytics and stores nothing but its settings. On every ref
 
 Both also see your IP address. To keep your addresses from a third party, point the algod setting at your own node.
 
-A refresh makes about 50 small requests per address (around 250 KB in total): one per Pact concentrated-liquidity pool to look for a position, plus a handful for balances, pools, farms and prices. They are sent four at a time, so a refresh takes two to four seconds. The default interval is 5 minutes.
+Token logos ship inside the extension, for the 48 tokens behind about 95% of the value in Pact's pools; other tokens show no logo. Nothing is downloaded to draw them. The logos belong to their projects and are used only to identify the tokens.
+
+A refresh makes about 50 small requests per address (around 250 KB in total): one per Pact concentrated-liquidity pool to look for a position, plus a handful for balances, pools, farms and prices, and one for each old farm you still have a stake in. They are sent four at a time, so a refresh takes two to four seconds. The default interval is 5 minutes.
 
 Your portfolio value is never written to the system log, and error messages have addresses removed.
 
 ## Install
 
-From source:
+From a release: download `pact-pools@pxke.me.shell-extension.zip` from the [releases page](https://github.com/PXke/pact-pools-gnome/releases), then
+
+```bash
+gnome-extensions install --force pact-pools@pxke.me.shell-extension.zip
+```
+
+Log out and back in, then enable it:
+
+```bash
+gnome-extensions enable pact-pools@pxke.me
+```
+
+Updating is the same three steps with the newer zip; nothing updates by itself.
+
+From source (needs `make`, `glib-compile-schemas` and gettext's `msgfmt`):
 
 ```bash
 make install
@@ -61,8 +81,11 @@ Then open Preferences (`gnome-extensions prefs pact-pools@pxke.me`), paste one o
 npm install     # once, for the linter; the extension itself has no dependencies
 make lint
 make test
-make pack       # builds the zip for extensions.gnome.org
+make pack       # builds the zip for a release or for extensions.gnome.org
+make pot        # after changing a text shown to users: rebuilds the translation template
 ```
+
+Pushing a tag such as `v1.2` builds the zip and publishes it as a GitHub release.
 
 - `lib/pact.js` decodes and values positions, and `lib/loader.js` fetches the data. Neither imports anything from GNOME, so both run in Node tests.
 - `extension.js` holds the network session, the panel button and the menu. `prefs.js` is the Preferences window.

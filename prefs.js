@@ -6,22 +6,24 @@ import Gtk from 'gi://Gtk';
 
 import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
-import {parseWalletAddresses} from './lib/pact.js';
+import {fill, parseWalletAddresses} from './lib/pact.js';
 
 export default class PactPoolsPreferences extends ExtensionPreferences {
     fillPreferencesWindow(window) {
+        const _ = this.gettext.bind(this);
+        const ngettext = this.ngettext.bind(this);
         const settings = this.getSettings();
 
         const page = new Adw.PreferencesPage({
-            title: 'Pact Pools',
+            title: _('Pact Pools'),
             icon_name: 'preferences-system-symbolic',
         });
         window.add(page);
 
         // --- Wallets group ---
         const walletGroup = new Adw.PreferencesGroup({
-            title: 'Algorand Wallets (Read-Only)',
-            description: 'Enter one or more public Algorand MainNet addresses (one per line). Only public on-chain balances are read; private keys are never needed.',
+            title: _('Algorand Wallets (Read-Only)'),
+            description: _('Enter one or more public Algorand MainNet addresses (one per line). Only public on-chain balances are read; private keys are never needed.'),
         });
         page.add(walletGroup);
 
@@ -52,7 +54,7 @@ export default class PactPoolsPreferences extends ExtensionPreferences {
         });
 
         const saveBtn = new Gtk.Button({
-            label: 'Save Wallets',
+            label: _('Save Wallets'),
             halign: Gtk.Align.END,
             margin_top: 8,
             css_classes: ['suggested-action'],
@@ -70,18 +72,25 @@ export default class PactPoolsPreferences extends ExtensionPreferences {
             const [start, end] = textView.buffer.get_bounds();
             const raw = textView.buffer.get_text(start, end, false);
             const {valid, invalid} = parseWalletAddresses(raw);
-            const plural = count => `${count} address${count === 1 ? '' : 'es'}`;
+            const saved = fill(
+                ngettext('Saved {count} address.', 'Saved {count} addresses.', valid.length),
+                {count: valid.length}
+            );
             if (invalid.length > 0) {
                 // The text stays as typed, so a mistyped address can be corrected.
-                updateStatus(
-                    `${plural(invalid.length)} not saved: an Algorand address has 58 characters and ` +
-                    `a built-in checksum, so check for a typing mistake. Saved ${plural(valid.length)}.`,
-                    true
+                const refused = fill(
+                    ngettext(
+                        '{count} address not saved: an Algorand address has 58 characters and a built-in checksum, so check for a typing mistake.',
+                        '{count} addresses not saved: an Algorand address has 58 characters and a built-in checksum, so check for a typing mistake.',
+                        invalid.length
+                    ),
+                    {count: invalid.length}
                 );
+                updateStatus(`${refused} ${saved}`, true);
             } else if (valid.length === 0) {
-                updateStatus('Cleared saved wallets.');
+                updateStatus(_('Cleared saved wallets.'));
             } else {
-                updateStatus(`Saved ${plural(valid.length)}.`);
+                updateStatus(saved);
             }
             settings.set_strv('wallet-addresses', valid);
             if (invalid.length === 0)
@@ -91,8 +100,11 @@ export default class PactPoolsPreferences extends ExtensionPreferences {
         saveBtn.connect('clicked', validateAndSave);
         updateStatus(
             currentWallets.length > 0
-                ? `${currentWallets.length} wallet address${currentWallets.length === 1 ? '' : 'es'} configured.`
-                : 'No wallets configured yet.'
+                ? fill(
+                    ngettext('{count} wallet address configured.', '{count} wallet addresses configured.', currentWallets.length),
+                    {count: currentWallets.length}
+                )
+                : _('No wallets configured yet.')
         );
 
         const walletBox = new Gtk.Box({
@@ -115,14 +127,14 @@ export default class PactPoolsPreferences extends ExtensionPreferences {
 
         // --- Display group ---
         const displayGroup = new Adw.PreferencesGroup({
-            title: 'Top Bar and Refresh',
-            description: 'Tip: click a pool or farm in the top-bar menu to pin it instead of the total portfolio.',
+            title: _('Top Bar and Refresh'),
+            description: _('Tip: click a pool or farm in the top-bar menu to pin it instead of the total portfolio.'),
         });
         page.add(displayGroup);
 
         const intervalRow = new Adw.SpinRow({
-            title: 'Refresh interval (minutes)',
-            subtitle: 'How often to fetch balances, pool reserves and prices',
+            title: _('Refresh interval (minutes)'),
+            subtitle: _('How often to fetch balances, pool reserves and prices'),
             adjustment: new Gtk.Adjustment({
                 lower: 1,
                 upper: 60,
@@ -140,51 +152,72 @@ export default class PactPoolsPreferences extends ExtensionPreferences {
         displayGroup.add(intervalRow);
 
         const aprRow = new Adw.SwitchRow({
-            title: 'Show APR in top bar',
-            subtitle: 'Display the APR of the pinned pool or farm, or the weighted APR of all of them, next to the USD value',
+            title: _('Show APR in top bar'),
+            subtitle: _('Display the APR of the pinned pool or farm, or the weighted APR of all of them, next to the USD value'),
         });
         settings.bind('show-apr-in-panel', aprRow, 'active', Gio.SettingsBindFlags.DEFAULT);
         displayGroup.add(aprRow);
 
         const compactRow = new Adw.SwitchRow({
-            title: 'Compact USD notation in top bar',
-            subtitle: 'Format large totals as $4.28k instead of $4,280.12',
+            title: _('Compact USD notation in top bar'),
+            subtitle: _('Format large totals as $4.28k instead of $4,280.12'),
         });
         settings.bind('compact-panel-usd', compactRow, 'active', Gio.SettingsBindFlags.DEFAULT);
         displayGroup.add(compactRow);
 
         const privacyRow = new Adw.SwitchRow({
-            title: 'Privacy mode (show only pact.fi)',
-            subtitle: 'Hide all balances and APR in the top bar until you click the menu',
+            title: _('Privacy mode (show only pact.fi)'),
+            subtitle: _('Hide all balances and APR in the top bar until you click the menu'),
         });
         settings.bind('privacy-mode', privacyRow, 'active', Gio.SettingsBindFlags.DEFAULT);
         displayGroup.add(privacyRow);
 
+        const minUsdRow = new Adw.SpinRow({
+            title: _('Smallest wallet holding listed (USD)'),
+            subtitle: _('Smaller holdings share one line in the menu and still count in the total'),
+            adjustment: new Gtk.Adjustment({
+                lower: 0,
+                upper: 100000,
+                step_increment: 1,
+                page_increment: 10,
+                value: settings.get_int('wallet-row-min-usd'),
+            }),
+        });
+        settings.bind('wallet-row-min-usd', minUsdRow, 'value', Gio.SettingsBindFlags.DEFAULT);
+        displayGroup.add(minUsdRow);
+
+        const rangeRow = new Adw.SwitchRow({
+            title: _('Notify when a position leaves its range'),
+            subtitle: _('A concentrated-liquidity position stops earning fees outside its price range'),
+        });
+        settings.bind('notify-out-of-range', rangeRow, 'active', Gio.SettingsBindFlags.DEFAULT);
+        displayGroup.add(rangeRow);
+
         const resetPinRow = new Adw.ActionRow({
-            title: 'Top-bar pinned target',
-            subtitle: `Current: ${settings.get_string('pinned-target')}`,
+            title: _('Top-bar pinned target'),
+            subtitle: fill(_('Current: {target}'), {target: settings.get_string('pinned-target')}),
         });
         const resetPinBtn = new Gtk.Button({
-            label: 'Reset to Total',
+            label: _('Reset to Total'),
             valign: Gtk.Align.CENTER,
         });
         resetPinBtn.connect('clicked', () => settings.set_string('pinned-target', 'total'));
         // The pin also changes from the top-bar menu while this window is open.
         settings.connect('changed::pinned-target', () => {
-            resetPinRow.set_subtitle(`Current: ${settings.get_string('pinned-target')}`);
+            resetPinRow.set_subtitle(fill(_('Current: {target}'), {target: settings.get_string('pinned-target')}));
         });
         resetPinRow.add_suffix(resetPinBtn);
         displayGroup.add(resetPinRow);
 
         // --- Endpoints group ---
         const apiGroup = new Adw.PreferencesGroup({
-            title: 'API Endpoints (Advanced)',
-            description: 'Change these to use your own Algorand node. Your addresses are sent to the algod node.',
+            title: _('API Endpoints (Advanced)'),
+            description: _('Change these to use your own Algorand node. Your addresses are sent to the algod node.'),
         });
         page.add(apiGroup);
 
         // Saved with the row's apply button, so a half-typed URL is never used for a refresh.
-        for (const [key, title] of [['algod-url', 'Algod REST URL'], ['pact-api-url', 'Pact API v1 URL']]) {
+        for (const [key, title] of [['algod-url', _('Algod REST URL')], ['pact-api-url', _('Pact API v1 URL')]]) {
             const row = new Adw.EntryRow({
                 title,
                 text: settings.get_string(key),

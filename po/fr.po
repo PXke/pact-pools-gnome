@@ -1,0 +1,340 @@
+# French translation of Pact Pools Tracker.
+# This file is distributed under the same license as the Pact Pools Tracker package.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Pact Pools Tracker\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-18 14:11+0100\n"
+"PO-Revision-Date: 2026-12-18 13:43+0100\n"
+"Last-Translator: Automatically generated\n"
+"Language-Team: none\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+
+#: extension.js:42 extension.js:597
+msgid "Liquidity"
+msgstr "Liquidité"
+
+#: extension.js:42 extension.js:598
+msgid "Farms"
+msgstr "Fermes"
+
+#: extension.js:42 extension.js:596
+msgid "Wallet"
+msgstr "Portefeuille"
+
+#: extension.js:289
+msgid "Pact: {pools} out of range"
+msgstr "Pact : {pools} hors de la fourchette"
+
+#: extension.js:290
+msgid ""
+"The position has stopped earning trading fees until the price returns to its "
+"range."
+msgstr ""
+"La position ne perçoit plus de frais d’échange tant que le prix n’est pas "
+"revenu dans sa fourchette."
+
+#: extension.js:373
+msgid "Set wallet"
+msgstr "Ajouter une adresse"
+
+#: extension.js:383
+msgid "Error"
+msgstr "Erreur"
+
+#: extension.js:434
+msgid "Add your Algorand address in Preferences to track Pact.fi pools."
+msgstr ""
+"Ajoutez votre adresse Algorand dans les préférences pour suivre vos pools "
+"Pact.fi."
+
+#: extension.js:440
+msgid "Open Preferences"
+msgstr "Ouvrir les préférences"
+
+#: extension.js:452
+msgid "Fetch failed: {error}"
+msgstr "Échec du chargement : {error}"
+
+#: extension.js:453
+msgid "Loading Pact pools…"
+msgstr "Chargement des pools Pact…"
+
+#: extension.js:461
+msgid "Click a pool or farm to pin it in the top bar · partial total"
+msgstr ""
+"Cliquez sur un pool ou une ferme pour l’épingler dans la barre · total "
+"partiel"
+
+#: extension.js:462
+msgid "Click a pool or farm to pin it in the top bar"
+msgstr "Cliquez sur un pool ou une ferme pour l’épingler dans la barre"
+
+#: extension.js:473
+msgid "No Pact.fi positions found for configured wallet(s)."
+msgstr "Aucune position Pact.fi trouvée pour les adresses configurées."
+
+#: extension.js:491
+msgid "{count} holding under {limit} · {value}"
+msgid_plural "{count} holdings under {limit} · {value}"
+msgstr[0] "{count} avoir sous {limit} · {value}"
+msgstr[1] "{count} avoirs sous {limit} · {value}"
+
+#: extension.js:507
+msgid "Updated {time}"
+msgstr "Mis à jour à {time}"
+
+#: extension.js:510
+msgid "{count} pool"
+msgid_plural "{count} pools"
+msgstr[0] "{count} pool"
+msgstr[1] "{count} pools"
+
+#: extension.js:513
+msgid "{count} wallet"
+msgid_plural "{count} wallets"
+msgstr[0] "{count} adresse"
+msgstr[1] "{count} adresses"
+
+#: extension.js:515
+msgid "stale"
+msgstr "données anciennes"
+
+#: extension.js:526
+msgid "Hide amounts in top bar"
+msgstr "Masquer les montants dans la barre"
+
+#: extension.js:534
+msgid "Refresh now"
+msgstr "Actualiser"
+
+#: extension.js:535
+msgid "Preferences"
+msgstr "Préférences"
+
+#: extension.js:560
+msgid "Total Portfolio"
+msgstr "Portefeuille total"
+
+#: extension.js:588
+msgid "{apr} APR on {value} in pools and farms"
+msgstr "{apr} de rendement annuel sur {value} en pools et fermes"
+
+#: extension.js:601
+msgid "Rewards"
+msgstr "Récompenses"
+
+#: extension.js:609
+msgid "{count} holding unpriced"
+msgid_plural "{count} holdings unpriced"
+msgstr[0] "{count} avoir sans prix"
+msgstr[1] "{count} avoirs sans prix"
+
+#: extension.js:703
+msgid "Range {low} to {high} {quote} per {base} · now {now}"
+msgstr "Fourchette de {low} à {high} {quote} par {base} · actuellement {now}"
+
+#: extension.js:723
+#, javascript-format
+msgid "{share}% of pool"
+msgstr "{share} % du pool"
+
+#: extension.js:728
+msgid "in range"
+msgstr "dans la fourchette"
+
+#: extension.js:728
+msgid "out of range"
+msgstr "hors de la fourchette"
+
+#: extension.js:730
+msgid "staked in farm"
+msgstr "déposé en ferme"
+
+#: extension.js:730
+msgid "incl. farm stake"
+msgstr "dépôt en ferme inclus"
+
+#: prefs.js:18
+msgid "Pact Pools"
+msgstr "Pact Pools"
+
+#: prefs.js:25
+msgid "Algorand Wallets (Read-Only)"
+msgstr "Adresses Algorand (lecture seule)"
+
+#: prefs.js:26
+msgid ""
+"Enter one or more public Algorand MainNet addresses (one per line). Only "
+"public on-chain balances are read; private keys are never needed."
+msgstr ""
+"Saisissez une ou plusieurs adresses publiques Algorand MainNet (une par "
+"ligne). Seuls les soldes publics de la chaîne sont lus ; aucune clé privée "
+"n’est jamais nécessaire."
+
+#: prefs.js:57
+msgid "Save Wallets"
+msgstr "Enregistrer les adresses"
+
+#: prefs.js:76
+msgid "Saved {count} address."
+msgid_plural "Saved {count} addresses."
+msgstr[0] "{count} adresse enregistrée."
+msgstr[1] "{count} adresses enregistrées."
+
+#: prefs.js:83
+msgid ""
+"{count} address not saved: an Algorand address has 58 characters and a built-"
+"in checksum, so check for a typing mistake."
+msgid_plural ""
+"{count} addresses not saved: an Algorand address has 58 characters and a "
+"built-in checksum, so check for a typing mistake."
+msgstr[0] ""
+"{count} adresse non enregistrée : une adresse Algorand compte 58 caractères "
+"et une somme de contrôle, vérifiez la saisie."
+msgstr[1] ""
+"{count} adresses non enregistrées : une adresse Algorand compte 58 "
+"caractères et une somme de contrôle, vérifiez la saisie."
+
+#: prefs.js:91
+msgid "Cleared saved wallets."
+msgstr "Adresses enregistrées effacées."
+
+#: prefs.js:104
+msgid "{count} wallet address configured."
+msgid_plural "{count} wallet addresses configured."
+msgstr[0] "{count} adresse configurée."
+msgstr[1] "{count} adresses configurées."
+
+#: prefs.js:107
+msgid "No wallets configured yet."
+msgstr "Aucune adresse configurée."
+
+#: prefs.js:130
+msgid "Top Bar and Refresh"
+msgstr "Barre supérieure et actualisation"
+
+#: prefs.js:131
+msgid ""
+"Tip: click a pool or farm in the top-bar menu to pin it instead of the total "
+"portfolio."
+msgstr ""
+"Astuce : cliquez sur un pool ou une ferme dans le menu pour l’épingler à la "
+"place du total."
+
+#: prefs.js:136
+msgid "Refresh interval (minutes)"
+msgstr "Intervalle d’actualisation (minutes)"
+
+#: prefs.js:137
+msgid "How often to fetch balances, pool reserves and prices"
+msgstr "Fréquence de lecture des soldes, des réserves des pools et des prix"
+
+#: prefs.js:155
+msgid "Show APR in top bar"
+msgstr "Afficher le rendement annuel dans la barre"
+
+#: prefs.js:156
+msgid ""
+"Display the APR of the pinned pool or farm, or the weighted APR of all of "
+"them, next to the USD value"
+msgstr ""
+"Affiche le rendement annuel du pool ou de la ferme épinglé, ou le rendement "
+"pondéré de l’ensemble, à côté de la valeur en dollars"
+
+#: prefs.js:162
+msgid "Compact USD notation in top bar"
+msgstr "Notation compacte des dollars dans la barre"
+
+#: prefs.js:163
+msgid "Format large totals as $4.28k instead of $4,280.12"
+msgstr "Affiche les grands totaux sous la forme $4.28k au lieu de $4,280.12"
+
+#: prefs.js:169
+msgid "Privacy mode (show only pact.fi)"
+msgstr "Mode discret (afficher seulement pact.fi)"
+
+#: prefs.js:170
+msgid "Hide all balances and APR in the top bar until you click the menu"
+msgstr ""
+"Masque les soldes et le rendement dans la barre tant que le menu n’est pas "
+"ouvert"
+
+#: prefs.js:176
+msgid "Smallest wallet holding listed (USD)"
+msgstr "Plus petit avoir affiché (USD)"
+
+#: prefs.js:177
+msgid ""
+"Smaller holdings share one line in the menu and still count in the total"
+msgstr ""
+"Les avoirs plus petits partagent une ligne du menu et comptent toujours dans "
+"le total"
+
+#: prefs.js:190
+msgid "Notify when a position leaves its range"
+msgstr "Notifier quand une position sort de sa fourchette"
+
+#: prefs.js:191
+msgid ""
+"A concentrated-liquidity position stops earning fees outside its price range"
+msgstr ""
+"Une position de liquidité concentrée ne perçoit plus de frais hors de sa "
+"fourchette de prix"
+
+#: prefs.js:197
+msgid "Top-bar pinned target"
+msgstr "Élément épinglé dans la barre"
+
+#: prefs.js:198 prefs.js:207
+msgid "Current: {target}"
+msgstr "Actuel : {target}"
+
+#: prefs.js:201
+msgid "Reset to Total"
+msgstr "Revenir au total"
+
+#: prefs.js:214
+msgid "API Endpoints (Advanced)"
+msgstr "Points d’accès API (avancé)"
+
+#: prefs.js:215
+msgid ""
+"Change these to use your own Algorand node. Your addresses are sent to the "
+"algod node."
+msgstr ""
+"Modifiez-les pour utiliser votre propre nœud Algorand. Vos adresses sont "
+"envoyées au nœud algod."
+
+#: prefs.js:220
+msgid "Algod REST URL"
+msgstr "URL REST d’algod"
+
+#: prefs.js:220
+msgid "Pact API v1 URL"
+msgstr "URL de l’API Pact v1"
+
+#: lib/pact.js:61
+msgid "Stable"
+msgstr "Stable"
+
+#: lib/pact.js:64
+msgid "Weighted"
+msgstr "Pondéré"
+
+#: lib/pact.js:148
+msgid "To claim: {rewards}"
+msgstr "À réclamer : {rewards}"
+
+#: lib/pact.js:345
+msgid "Old farm"
+msgstr "Ancienne ferme"
+
+#: lib/pact.js:1239
+msgid "{change} in {hours} h"
+msgstr "{change} en {hours} h"

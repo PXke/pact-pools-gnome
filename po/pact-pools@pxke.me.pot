@@ -1,0 +1,318 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the Pact Pools Tracker package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: Pact Pools Tracker\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-18 14:11+0100\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
+
+#: extension.js:42 extension.js:597
+msgid "Liquidity"
+msgstr ""
+
+#: extension.js:42 extension.js:598
+msgid "Farms"
+msgstr ""
+
+#: extension.js:42 extension.js:596
+msgid "Wallet"
+msgstr ""
+
+#: extension.js:289
+msgid "Pact: {pools} out of range"
+msgstr ""
+
+#: extension.js:290
+msgid ""
+"The position has stopped earning trading fees until the price returns to its "
+"range."
+msgstr ""
+
+#: extension.js:373
+msgid "Set wallet"
+msgstr ""
+
+#: extension.js:383
+msgid "Error"
+msgstr ""
+
+#: extension.js:434
+msgid "Add your Algorand address in Preferences to track Pact.fi pools."
+msgstr ""
+
+#: extension.js:440
+msgid "Open Preferences"
+msgstr ""
+
+#: extension.js:452
+msgid "Fetch failed: {error}"
+msgstr ""
+
+#: extension.js:453
+msgid "Loading Pact pools…"
+msgstr ""
+
+#: extension.js:461
+msgid "Click a pool or farm to pin it in the top bar · partial total"
+msgstr ""
+
+#: extension.js:462
+msgid "Click a pool or farm to pin it in the top bar"
+msgstr ""
+
+#: extension.js:473
+msgid "No Pact.fi positions found for configured wallet(s)."
+msgstr ""
+
+#: extension.js:491
+msgid "{count} holding under {limit} · {value}"
+msgid_plural "{count} holdings under {limit} · {value}"
+msgstr[0] ""
+msgstr[1] ""
+
+#: extension.js:507
+msgid "Updated {time}"
+msgstr ""
+
+#: extension.js:510
+msgid "{count} pool"
+msgid_plural "{count} pools"
+msgstr[0] ""
+msgstr[1] ""
+
+#: extension.js:513
+msgid "{count} wallet"
+msgid_plural "{count} wallets"
+msgstr[0] ""
+msgstr[1] ""
+
+#: extension.js:515
+msgid "stale"
+msgstr ""
+
+#: extension.js:526
+msgid "Hide amounts in top bar"
+msgstr ""
+
+#: extension.js:534
+msgid "Refresh now"
+msgstr ""
+
+#: extension.js:535
+msgid "Preferences"
+msgstr ""
+
+#: extension.js:560
+msgid "Total Portfolio"
+msgstr ""
+
+#: extension.js:588
+msgid "{apr} APR on {value} in pools and farms"
+msgstr ""
+
+#: extension.js:601
+msgid "Rewards"
+msgstr ""
+
+#: extension.js:609
+msgid "{count} holding unpriced"
+msgid_plural "{count} holdings unpriced"
+msgstr[0] ""
+msgstr[1] ""
+
+#: extension.js:703
+msgid "Range {low} to {high} {quote} per {base} · now {now}"
+msgstr ""
+
+#: extension.js:723
+#, javascript-format
+msgid "{share}% of pool"
+msgstr ""
+
+#: extension.js:728
+msgid "in range"
+msgstr ""
+
+#: extension.js:728
+msgid "out of range"
+msgstr ""
+
+#: extension.js:730
+msgid "staked in farm"
+msgstr ""
+
+#: extension.js:730
+msgid "incl. farm stake"
+msgstr ""
+
+#: prefs.js:18
+msgid "Pact Pools"
+msgstr ""
+
+#: prefs.js:25
+msgid "Algorand Wallets (Read-Only)"
+msgstr ""
+
+#: prefs.js:26
+msgid ""
+"Enter one or more public Algorand MainNet addresses (one per line). Only "
+"public on-chain balances are read; private keys are never needed."
+msgstr ""
+
+#: prefs.js:57
+msgid "Save Wallets"
+msgstr ""
+
+#: prefs.js:76
+msgid "Saved {count} address."
+msgid_plural "Saved {count} addresses."
+msgstr[0] ""
+msgstr[1] ""
+
+#: prefs.js:83
+msgid ""
+"{count} address not saved: an Algorand address has 58 characters and a built-"
+"in checksum, so check for a typing mistake."
+msgid_plural ""
+"{count} addresses not saved: an Algorand address has 58 characters and a "
+"built-in checksum, so check for a typing mistake."
+msgstr[0] ""
+msgstr[1] ""
+
+#: prefs.js:91
+msgid "Cleared saved wallets."
+msgstr ""
+
+#: prefs.js:104
+msgid "{count} wallet address configured."
+msgid_plural "{count} wallet addresses configured."
+msgstr[0] ""
+msgstr[1] ""
+
+#: prefs.js:107
+msgid "No wallets configured yet."
+msgstr ""
+
+#: prefs.js:130
+msgid "Top Bar and Refresh"
+msgstr ""
+
+#: prefs.js:131
+msgid ""
+"Tip: click a pool or farm in the top-bar menu to pin it instead of the total "
+"portfolio."
+msgstr ""
+
+#: prefs.js:136
+msgid "Refresh interval (minutes)"
+msgstr ""
+
+#: prefs.js:137
+msgid "How often to fetch balances, pool reserves and prices"
+msgstr ""
+
+#: prefs.js:155
+msgid "Show APR in top bar"
+msgstr ""
+
+#: prefs.js:156
+msgid ""
+"Display the APR of the pinned pool or farm, or the weighted APR of all of "
+"them, next to the USD value"
+msgstr ""
+
+#: prefs.js:162
+msgid "Compact USD notation in top bar"
+msgstr ""
+
+#: prefs.js:163
+msgid "Format large totals as $4.28k instead of $4,280.12"
+msgstr ""
+
+#: prefs.js:169
+msgid "Privacy mode (show only pact.fi)"
+msgstr ""
+
+#: prefs.js:170
+msgid "Hide all balances and APR in the top bar until you click the menu"
+msgstr ""
+
+#: prefs.js:176
+msgid "Smallest wallet holding listed (USD)"
+msgstr ""
+
+#: prefs.js:177
+msgid ""
+"Smaller holdings share one line in the menu and still count in the total"
+msgstr ""
+
+#: prefs.js:190
+msgid "Notify when a position leaves its range"
+msgstr ""
+
+#: prefs.js:191
+msgid ""
+"A concentrated-liquidity position stops earning fees outside its price range"
+msgstr ""
+
+#: prefs.js:197
+msgid "Top-bar pinned target"
+msgstr ""
+
+#: prefs.js:198 prefs.js:207
+msgid "Current: {target}"
+msgstr ""
+
+#: prefs.js:201
+msgid "Reset to Total"
+msgstr ""
+
+#: prefs.js:214
+msgid "API Endpoints (Advanced)"
+msgstr ""
+
+#: prefs.js:215
+msgid ""
+"Change these to use your own Algorand node. Your addresses are sent to the "
+"algod node."
+msgstr ""
+
+#: prefs.js:220
+msgid "Algod REST URL"
+msgstr ""
+
+#: prefs.js:220
+msgid "Pact API v1 URL"
+msgstr ""
+
+#: lib/pact.js:61
+msgid "Stable"
+msgstr ""
+
+#: lib/pact.js:64
+msgid "Weighted"
+msgstr ""
+
+#: lib/pact.js:148
+msgid "To claim: {rewards}"
+msgstr ""
+
+#: lib/pact.js:345
+msgid "Old farm"
+msgstr ""
+
+#: lib/pact.js:1239
+msgid "{change} in {hours} h"
+msgstr ""
