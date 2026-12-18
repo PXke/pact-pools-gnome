@@ -46,7 +46,6 @@
 .pact-pin-dot {
     width: 14px;
     font-size: 0.9em;
-    color: #57e389;
 }
 
 .pact-pin-dot-inactive {
@@ -61,8 +60,8 @@
     spacing: 8px;
 }
 
-.pact-logo {
-    margin-right: 2px;
+.pact-logos {
+    spacing: 4px;
 }
 
 .pact-pool-pair {
@@ -88,7 +87,7 @@
 }
 
 .pact-open-btn {
-    padding: 4px 6px;
+    padding: 3px 4px;
     border-radius: 6px;
     opacity: 0.7;
 }
@@ -161,7 +160,7 @@
     font-variant-numeric: tabular-nums;
 }
 
-/* Small rounded tags: pool type and fee, APR, change over the day */
+/* Small rounded tags: pool type and fee, change over the day */
 .pact-chip {
     font-size: 0.78em;
     padding: 1px 8px;
@@ -191,8 +190,7 @@
 }
 
 /* On a light background (the extension marks it with pact-light): text colours dark enough to read. */
-.pact-light .pact-panel-apr,
-.pact-light .pact-pin-dot {
+.pact-light .pact-panel-apr {
     color: #26a269;
 }
 
@@ -209,4 +207,15 @@
 .pact-light .pact-chip-loss {
     color: #c01c28;
     background-color: rgba(192, 28, 40, 0.12);
+}
+
+.pact-ring-value {
+    font-size: 0.85em;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.pact-ring-label {
+    font-size: 0.7em;
+    opacity: 0.6;
 }

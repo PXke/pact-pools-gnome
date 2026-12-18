@@ -44,13 +44,15 @@ const MENU_STALE_REFRESH_S = 60;
 const USER_AGENT = 'gnome-pact-pools/1.0';
 const N_ = text => text;
 const LOGO_SIZE = 18;
-// Colours of the parts of the total, in the bar under it and in its legend.
+// Colours of the parts of the total: in the ring, in its legend and on the section headers.
 const PART_COLORS = {wallet: '#62a0ea', liquidity: '#5bc8af', farms: '#c061cb', rewards: '#ffa348'};
+// The part of the total that each section of the menu lists.
+const SECTION_PARTS = {liquidity: 'liquidity', farm: 'farms', wallet: 'wallet'};
 const PART_TITLES = {wallet: N_('Wallet'), liquidity: N_('Liquidity'), farms: N_('Farms'), rewards: N_('Rewards')};
-// Colours drawn on a dark and on a light menu: the same ones as the stylesheet's text colours for each.
+// Colours drawn on a dark and on a light menu; the warning matches the stylesheet's warning text for each.
 const DRAWN_COLORS = {
     dark: {good: '#57e389', warning: '#f5c211', loss: '#ff7b63'},
-    light: {good: '#26a269', warning: '#c88800', loss: '#c01c28'},
+    light: {good: '#26a269', warning: '#9c6e03', loss: '#c01c28'},
 };
 // How far the price must fall (↓) or rise (↑) to leave its range or to come back into it, by the side
 // rangeEdgeDistance reports.
@@ -70,7 +72,11 @@ function hasLightBackground(actor) {
 
 // Marks the actor, so the stylesheet can pick text colours that read on its background.
 function markBackground(actor) {
-    if (hasLightBackground(actor))
+    const light = hasLightBackground(actor);
+    // Changing a class restyles the actor: only do it when the answer changed, or it would never settle.
+    if (light === actor.has_style_class_name('pact-light'))
+        return;
+    if (light)
         actor.add_style_class_name('pact-light');
     else
         actor.remove_style_class_name('pact-light');
@@ -101,7 +107,8 @@ function drawnBar(styleClass, draw, {expand = true} = {}) {
         // The track takes the menu's text colour, so it shows on a light and on a dark menu.
         const track = () => cr.setSourceRGBA(text.red / 255, text.green / 255, text.blue / 255, 0.16);
         const colors = hasLightBackground(area) ? DRAWN_COLORS.light : DRAWN_COLORS.dark;
-        draw(cr, width, height, track, colors);
+        const foreground = () => cr.setSourceRGBA(text.red / 255, text.green / 255, text.blue / 255, 1);
+        draw(cr, width, height, track, colors, foreground);
         cr.$dispose();
     });
     return area;
@@ -160,6 +167,11 @@ export default class PactPoolsExtension extends Extension {
         });
 
         Main.panel.addToStatusArea(this.uuid, this._button, 1, 'right');
+
+        // The shell can switch between light and dark while the extension runs: follow it at once. Both
+        // actors are destroyed with the button, and their handlers with them.
+        for (const actor of [this._titleLabel.get_parent(), this._button.menu.box])
+            actor.connect('style-changed', () => markBackground(actor));
 
         this._connectSettings();
         this._connectNetwork();
@@ -551,7 +563,13 @@ export default class PactPoolsExtension extends Extension {
                 const ofKind = this._portfolio.positions.filter(pos => pos.kind === kind);
                 if (ofKind.length === 0)
                     continue;
-                menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem(_(title)));
+                const sectionHeader = new PopupMenu.PopupSeparatorMenuItem(_(title));
+                sectionHeader.insert_child_below(new St.Widget({
+                    style_class: 'pact-legend-dot',
+                    style: `background-color: ${PART_COLORS[SECTION_PARTS[kind]]};`,
+                    y_align: Clutter.ActorAlign.CENTER,
+                }), sectionHeader.label);
+                menu.addMenuItem(sectionHeader);
                 const {rows, foldedCount, foldedUsd} = foldSmallRows(ofKind, minUsd);
                 for (const pos of rows)
                     menu.addMenuItem(this._buildPoolRow(pos, resolved === pos.poolId));
@@ -660,7 +678,9 @@ export default class PactPoolsExtension extends Extension {
             header.add_child(drawnBar('pact-sparkline', (cr, width, height, _track, colors) => {
                 // 2 px kept free all around, so the line and its end dot are not cut.
                 const at = point => [2 + point.x * (width - 4), 2 + (1 - point.y) * (height - 4)];
-                setColor(cr, points.at(-1).y < points[0].y ? colors.loss : colors.good);
+                // The same direction as the change tag when there is one, so the two never disagree.
+                const falling = change ? change.usd < 0 : points.at(-1).y < points[0].y;
+                setColor(cr, falling ? colors.loss : colors.good);
                 cr.setLineWidth(1.5);
                 cr.moveTo(...at(points[0]));
                 for (const point of points.slice(1))
@@ -677,7 +697,7 @@ export default class PactPoolsExtension extends Extension {
         if (shares.length > 0) {
             // The parts of the total: a ring, and beside it one line per part with its amount and share.
             const parts = new St.BoxLayout({style_class: 'pact-parts', x_expand: true});
-            parts.add_child(drawnBar('pact-parts-ring', (cr, width, height) => {
+            const ring = drawnBar('pact-parts-ring', (cr, width, height) => {
                 const thickness = 9;
                 const radius = (Math.min(width, height) - thickness) / 2;
                 // With one part the ring is whole; otherwise a small gap separates the parts.
@@ -691,7 +711,34 @@ export default class PactPoolsExtension extends Extension {
                     cr.stroke();
                     from += sweep;
                 }
-            }, {expand: false}));
+            }, {expand: false});
+            // What the pools and farms earn in a day goes in the middle of the ring; under a cent it would
+            // read as "$0.00", so the ring stays empty.
+            const daily = dailyEarningsUsd(this._portfolio);
+            const ringBox = new St.Widget({layout_manager: new Clutter.BinLayout(), y_align: Clutter.ActorAlign.CENTER});
+            ringBox.add_child(ring);
+            if (daily >= 0.01) {
+                const centre = new St.BoxLayout({
+                    orientation: Clutter.Orientation.VERTICAL,
+                    x_align: Clutter.ActorAlign.CENTER,
+                    y_align: Clutter.ActorAlign.CENTER,
+                    x_expand: true,
+                    y_expand: true,
+                });
+                centre.add_child(new St.Label({
+                    // From a thousand dollars the full figure would not fit inside the ring.
+                    text: formatUsd(daily, {cents: true, compact: daily >= 1000}),
+                    style_class: 'pact-ring-value',
+                    x_align: Clutter.ActorAlign.CENTER,
+                }));
+                centre.add_child(new St.Label({
+                    text: _('a day'),
+                    style_class: 'pact-ring-label',
+                    x_align: Clutter.ActorAlign.CENTER,
+                }));
+                ringBox.add_child(centre);
+            }
+            parts.add_child(ringBox);
             const legend = new St.BoxLayout({
                 orientation: Clutter.Orientation.VERTICAL,
                 style_class: 'pact-legend',
@@ -708,7 +755,7 @@ export default class PactPoolsExtension extends Extension {
                 entry.add_child(new St.Label({text: _(PART_TITLES[part.key]), style_class: 'pact-legend-name', x_expand: true}));
                 entry.add_child(new St.Label({text: formatUsd(part.usd), style_class: 'pact-legend-usd'}));
                 entry.add_child(new St.Label({
-                    text: `${(part.share * 100).toFixed(part.share < 0.1 ? 1 : 0)}%`,
+                    text: formatPct(part.share, part.share < 0.1 ? 1 : 0),
                     style_class: 'pact-legend-share',
                 }));
                 legend.add_child(entry);
@@ -720,13 +767,8 @@ export default class PactPoolsExtension extends Extension {
         // The APR is earned on the liquidity and farm positions only, so the line says so.
         const apr = formatPct(this._portfolio.weightedApr);
         if (apr) {
-            const daily = dailyEarningsUsd(this._portfolio);
-            // Under a cent a day the estimate would read as "$0.00", so the line goes without it.
-            const template = daily >= 0.01
-                ? _('{apr} APR on pools and farms · ≈ {daily}/day')
-                : _('{apr} APR on pools and farms');
             vbox.add_child(new St.Label({
-                text: fill(template, {apr, daily: formatUsd(daily, {cents: true})}),
+                text: fill(_('{apr} APR on pools and farms'), {apr}),
                 style_class: 'pact-pool-sub',
             }));
         }
@@ -759,33 +801,64 @@ export default class PactPoolsExtension extends Extension {
             style_class: 'pact-pool-vbox',
             x_expand: true,
         });
+        row.add_child(vbox);
 
-        // Top line: pair + protocol/fee + USD + APR
-        const header = new St.BoxLayout({style_class: 'pact-pool-header', x_expand: true});
-        const metaParts = [pos.protocolShort && _(pos.protocolShort), pos.feeLabel].filter(Boolean);
-        const leftBox = new St.BoxLayout({style_class: 'pact-pool-header', x_expand: true});
-        // Logos ship with the extension, for the tokens behind most of Pact's liquidity.
-        const logoIds = this._settings.get_boolean('show-token-logos') ? pos.logoAssetIds : [];
-        for (const assetId of logoIds.filter(id => TOKEN_LOGO_IDS.has(id))) {
-            leftBox.add_child(new St.Icon({
-                gicon: Gio.FileIcon.new(this.dir.get_child(`icons/tokens/${assetId}.png`)),
-                icon_size: LOGO_SIZE,
-                style_class: 'pact-logo',
-            }));
+        // Logos get a column of their own, so every line of the row starts under the name. They ship with the
+        // extension, for the tokens behind most of Pact's liquidity.
+        const logoIds = this._settings.get_boolean('show-token-logos')
+            ? pos.logoAssetIds.filter(id => TOKEN_LOGO_IDS.has(id))
+            : [];
+        if (logoIds.length > 0) {
+            const logos = new St.BoxLayout({style_class: 'pact-logos', y_align: Clutter.ActorAlign.START});
+            for (const assetId of logoIds) {
+                logos.add_child(new St.Icon({
+                    gicon: Gio.FileIcon.new(this.dir.get_child(`icons/tokens/${assetId}.png`)),
+                    icon_size: LOGO_SIZE,
+                }));
+            }
+            row.insert_child_below(logos, vbox);
         }
-        leftBox.add_child(new St.Label({
-            text: pos.pairLabel,
+
+        // Every value ends at the row's right edge, so the amounts read as one column.
+        const amountText = `${formatTokenAmount(pos.amountA)} ${pos.symbolA}`;
+        const header = new St.BoxLayout({style_class: 'pact-pool-header', x_expand: true});
+        // A wallet holding is one line: its amount and its value.
+        header.add_child(new St.Label({
+            text: pos.kind === 'wallet' ? amountText : pos.pairLabel,
             style_class: 'pact-pool-pair',
+            y_align: Clutter.ActorAlign.CENTER,
         }));
+        const metaParts = [pos.protocolShort && _(pos.protocolShort), pos.feeLabel].filter(Boolean);
         if (metaParts.length > 0) {
-            leftBox.add_child(new St.Label({
+            header.add_child(new St.Label({
                 text: metaParts.join(' · '),
                 style_class: 'pact-chip',
                 y_align: Clutter.ActorAlign.CENTER,
             }));
         }
-        header.add_child(leftBox);
-
+        if (pos.url) {
+            // Opens the pool or farm on app.pact.fi without changing the pinned target.
+            const openBtn = new St.Button({
+                style_class: 'pact-open-btn',
+                can_focus: true,
+                y_align: Clutter.ActorAlign.CENTER,
+                // Shipped with the extension: icon themes do not agree on a name for this icon.
+                child: new St.Icon({
+                    gicon: Gio.FileIcon.new(this.dir.get_child('icons/pact-external-link-symbolic.svg')),
+                    icon_size: 12,
+                }),
+            });
+            openBtn.connect('clicked', () => {
+                try {
+                    Gio.AppInfo.launch_default_for_uri(pos.url, null);
+                } catch (e) {
+                    console.warn(`[pact-pools] failed to open ${pos.url}: ${e.message}`);
+                }
+                this._button?.menu.close();
+            });
+            header.add_child(openBtn);
+        }
+        header.add_child(new St.Widget({x_expand: true}));
         // An old farm row only carries rewards: its stake is valued with the pool.
         if (pos.usdValue > 0) {
             header.add_child(new St.Label({
@@ -793,27 +866,31 @@ export default class PactPoolsExtension extends Extension {
                 style_class: 'pact-pool-usd',
             }));
         }
-        const aprStr = formatPct(pos.aprFraction);
-        if (aprStr) {
-            header.add_child(new St.Label({
-                text: aprStr,
-                style_class: 'pact-chip pact-chip-gain',
-                y_align: Clutter.ActorAlign.CENTER,
-            }));
-        }
         vbox.add_child(header);
 
-        // Composition line: exact Token A + Token B amounts
-        // Pair composition for liquidity rows; a single token amount for farm stakes and wallet holdings.
-        const compText = pos.kind === 'liquidity'
-            ? `${formatTokenAmount(pos.amountA)} ${pos.symbolA}  +  ` +
-              `${formatTokenAmount(pos.amountB)} ${pos.symbolB}`
-            : `${formatTokenAmount(pos.amountA)} ${pos.symbolA}`;
-        if (pos.amountA > 0 || pos.amountB > 0) {
-            vbox.add_child(new St.Label({
-                text: compText,
-                style_class: 'pact-pool-comp',
-            }));
+        // Second line of a pool or farm: what the position holds, and at the right what it earns.
+        if (pos.kind !== 'wallet') {
+            const holdings = pos.kind === 'liquidity'
+                ? `${amountText}  +  ${formatTokenAmount(pos.amountB)} ${pos.symbolB}`
+                : amountText;
+            const aprStr = formatPct(pos.aprFraction);
+            const earning = aprStr
+                ? new St.Label({text: fill(_('{apr} APR'), {apr: aprStr}), style_class: 'pact-pool-sub'})
+                : pos.inRange === false
+                    ? new St.Label({text: _('Not earning'), style_class: 'pact-pool-sub pact-warning'})
+                    : null;
+            const held = pos.amountA > 0 || pos.amountB > 0;
+            if (held || earning) {
+                const second = new St.BoxLayout({style_class: 'pact-pool-header', x_expand: true});
+                second.add_child(new St.Label({
+                    text: held ? holdings : '',
+                    style_class: 'pact-pool-comp',
+                    x_expand: true,
+                }));
+                if (earning)
+                    second.add_child(earning);
+                vbox.add_child(second);
+            }
         }
 
         if (pos.priceLow !== undefined) {
@@ -827,9 +904,12 @@ export default class PactPoolsExtension extends Extension {
                 }),
                 style_class: 'pact-pool-sub',
             }));
-            const marker = rangeBarMarker({low: pos.priceLow, high: pos.priceHigh, now: pos.priceNow});
+            // With a gap in the liquidity the two prices do not bound one range, so there is no bar to draw.
+            const marker = pos.rangeUnbroken
+                ? rangeBarMarker({low: pos.priceLow, high: pos.priceHigh, now: pos.priceNow})
+                : null;
             if (marker !== null) {
-                vbox.add_child(drawnBar('pact-range-bar', (cr, width, height, track, colors) => {
+                vbox.add_child(drawnBar('pact-range-bar', (cr, width, height, track, colors, foreground) => {
                     const color = pos.inRange ? colors.good : colors.warning;
                     const bandHeight = height / 2;
                     cr.translate(0, (height - bandHeight) / 2);
@@ -840,9 +920,12 @@ export default class PactPoolsExtension extends Extension {
                     setColor(cr, color, pos.inRange ? 0.75 : 0.4);
                     cr.fill();
                     cr.translate(0, -(height - bandHeight) / 2);
-                    cr.arc(marker * width, height / 2, height / 2, 0, 2 * Math.PI);
+                    cr.arc(marker * width, height / 2, height / 2 - 1, 0, 2 * Math.PI);
+                    foreground();
+                    cr.fillPreserve();
+                    cr.setLineWidth(2);
                     setColor(cr, color);
-                    cr.fill();
+                    cr.stroke();
                 }));
             }
         }
@@ -859,10 +942,13 @@ export default class PactPoolsExtension extends Extension {
             const sharePct = fill(_('{share}% of pool'), {
                 share: (pos.share * 100).toFixed((pos.share * 100) >= 0.01 ? 2 : 4),
             });
-            const subParts = [sharePct, `TVL ${formatUsd(pos.tvlUsd, {compact: true})}`];
+            const poolParts = [sharePct, `TVL ${formatUsd(pos.tvlUsd, {compact: true})}`];
+            const subParts = [];
             if (pos.inRange !== undefined) {
                 subParts.push(pos.inRange ? _('in range') : _('out of range'));
-                const distance = rangeEdgeDistance({low: pos.priceLow, high: pos.priceHigh, now: pos.priceNow});
+                const distance = pos.rangeUnbroken
+                    ? rangeEdgeDistance({low: pos.priceLow, high: pos.priceHigh, now: pos.priceNow})
+                    : null;
                 // In range is read from the pool's active tick, the distance from prices: say it only when both agree.
                 if (distance && pos.inRange === ['lower', 'upper'].includes(distance.side)) {
                     subParts.push(fill(_(RANGE_DISTANCE_TEXTS[distance.side]), {
@@ -871,36 +957,13 @@ export default class PactPoolsExtension extends Extension {
                 }
             }
             if (pos.hasStakedLp)
-                subParts.push(pos.stakedFraction >= 0.999 ? _('staked in farm') : _('incl. farm stake'));
+                poolParts.push(pos.stakedFraction >= 0.999 ? _('staked in farm') : _('incl. farm stake'));
+            // Out of range is what needs reading first; in range it follows the pool figures.
+            const ordered = pos.inRange === false ? [...subParts, ...poolParts] : [...poolParts, ...subParts];
             vbox.add_child(new St.Label({
-                text: subParts.join(' · '),
+                text: ordered.join(' · '),
                 style_class: pos.inRange === false ? 'pact-pool-sub pact-warning' : 'pact-pool-sub',
             }));
-        }
-
-        row.add_child(vbox);
-
-        if (pos.url) {
-            // External link button to open the pool or farm on app.pact.fi without changing the pinned target
-            const openBtn = new St.Button({
-                style_class: 'pact-open-btn',
-                can_focus: true,
-                y_align: Clutter.ActorAlign.CENTER,
-                // Shipped with the extension: icon themes do not agree on a name for this icon.
-                child: new St.Icon({
-                    gicon: Gio.FileIcon.new(this.dir.get_child('icons/pact-external-link-symbolic.svg')),
-                    icon_size: 14,
-                }),
-            });
-            openBtn.connect('clicked', () => {
-                try {
-                    Gio.AppInfo.launch_default_for_uri(pos.url, null);
-                } catch (e) {
-                    console.warn(`[pact-pools] failed to open ${pos.url}: ${e.message}`);
-                }
-                this._button?.menu.close();
-            });
-            row.add_child(openBtn);
         }
 
         item.add_child(row);

@@ -221,12 +221,19 @@ test('decodeClmmPosition sums in-range ticks in both domains and reports range',
     // 16384 to 65536 of B per A; the flipped tick 1 covers 1/16 to 1/4. The range spans them all.
     assert.equal(pos.priceLowRaw, 1 / 16);
     assert.equal(pos.priceHighRaw, 65536);
+    // Ticks 5 and 7 leave tick 6 empty, so those two prices do not bound one range.
+    assert.equal(pos.rangeUnbroken, false);
+    const neighbours = decodeClmmPosition({globalState: CLMM_STATE, groups: [clmmGroup(0, [[5, 6400], [6, 6400], [7, 2560]])]});
+    assert.equal(neighbours.rangeUnbroken, true);
+    assert.equal(neighbours.priceLowRaw, 1024);
+    assert.equal(neighbours.priceHighRaw, 65536);
 
     const above = decodeClmmPosition({globalState: CLMM_STATE, groups: [clmmGroup(0, [[7, 2560]])]});
     assert.equal(above.amountARaw, 10);
     assert.equal(above.inRange, false);
     assert.equal(above.priceLowRaw, 16384);
     assert.equal(above.priceHighRaw, 65536);
+    assert.equal(above.rangeUnbroken, true);
 
     // Liquidity on both sides of the active tick but none on it: not earning, so not in range.
     const gap = decodeClmmPosition({globalState: CLMM_STATE, groups: [clmmGroup(0, [[4, 6400], [7, 2560]])]});
@@ -740,4 +747,6 @@ test('rangeEdgeDistance measures the price move to the nearest bound, or back to
     assert.deepEqual(rangeEdgeDistance({low: 50, high: 80, now: 100}), {side: 'above', fraction: 0.2});
     assert.equal(rangeEdgeDistance({low: 0, high: 80, now: 100}), null);
     assert.equal(rangeEdgeDistance({low: 80, high: 80, now: 80}), null);
+    assert.equal(rangeEdgeDistance({low: 80, high: Infinity, now: 90}), null);
+    assert.equal(rangeEdgeDistance({low: 80, high: 90, now: Infinity}), null);
 });

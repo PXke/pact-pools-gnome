@@ -10,16 +10,15 @@ Project page, with a one-line install: <https://pxke.github.io/pact-pools-gnome/
 
 ## What it shows
 
-The total is **Wallet + Liquidity + Farms + Rewards**, the same four parts as Pact's own portfolio page. A ring shows how the total splits between them, with each part's amount and share beside it.
+The total is **Wallet + Liquidity + Farms + Rewards**, the same four parts as Pact's own portfolio page. A ring shows how the total splits between them, with each part's amount and share beside it. Inside the ring is what your pools and farms earn in a day at their current APR.
 
 - **Liquidity**: your share of each pool, with both token amounts, pool share, TVL, fee and APR. This covers constant-product, stableswap and weighted pools (through their LP tokens, including LP tokens staked in a farm) and concentrated-liquidity pools (decoded from the chain, earned fees included).
-- **Concentrated-liquidity range**: the lowest and highest price at which your position has liquidity, and the current price. A small bar shows where the price sits against the range, and the row says how far the price must move to leave it (or to come back). When the position leaves its range it stops earning: the row and the top bar turn amber, and you get one notification (it can be turned off).
+- **Concentrated-liquidity range**: the lowest and highest price at which your position has liquidity, and the current price. A small bar shows where the price sits against the range, and the row says how far the price must move to leave it (or to come back). The bar and that distance are shown when your liquidity forms one unbroken range. When the position leaves its range it stops earning: the row and the top bar turn amber, and you get one notification (it can be turned off).
 - **Farms**: your stake in Pact's farms, with the farm's APR.
 - **Rewards**: what each farm lets you claim right now, computed with Pact's own arithmetic up to the moment of the refresh. This includes rewards never claimed from Pact's old, ended farms.
 - **Token logos** next to the pairs and holdings, for the most used tokens. They can be turned off in Preferences.
 - **Wallet**: ALGO and tokens at Pact's prices. Holdings under $1 share one line (the limit is a setting) and always count in the total.
 - **Change over the last day**: the total compared with what it was about 24 hours ago, once the extension has run that long. A small chart of the last two days appears once six hourly totals are stored.
-- **Daily earnings**: what your pools and farms earn in a day at their current APR.
 - **Light and dark**: colours adapt to the shell theme.
 
 Click a pool or farm in the menu to pin it to the top bar instead of the total. Privacy mode hides every amount in the top bar until you open the menu.
