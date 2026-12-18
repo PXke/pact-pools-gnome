@@ -13,6 +13,7 @@ import {
     clmmSharesBoxName,
     computePortfolio,
     decodeClmmPosition,
+    disguisePortfolio,
     decodeGlobalState,
     decodeLegacyFarmState,
     factoryFarmHolding,
@@ -37,7 +38,9 @@ import {
     rangeEdgeDistance,
     RANGE_BAR_BAND,
     rangeBarMarker,
+    trackClaimable,
     trackRangeChanges,
+    trackRangeEdges,
     walletSetId,
 } from '../lib/pact.js';
 import {
@@ -736,4 +739,64 @@ test('rangeEdgeDistance measures the price move to the nearest bound, or back to
     assert.equal(rangeEdgeDistance({low: 80, high: 80, now: 80}), null);
     assert.equal(rangeEdgeDistance({low: 80, high: Infinity, now: 90}), null);
     assert.equal(rangeEdgeDistance({low: 80, high: 90, now: Infinity}), null);
+});
+
+test('trackRangeEdges alerts once per approach, never on first sight and never for a broken or left range', () => {
+    const at = (priceNow, more = {}) => ({
+        positions: [{poolId: '1', pairLabel: 'A/B', inRange: true, rangeUnbroken: true, priceLow: 80, priceHigh: 120, priceNow, ...more}],
+    });
+    const near = new Map();
+    // First sight close to the edge: recorded, not announced.
+    assert.deepEqual(trackRangeEdges(near, at(81), 0.02), []);
+    // Back between the alert distance (2%) and the re-arm distance (3%): still quiet, and not re-armed.
+    assert.deepEqual(trackRangeEdges(near, at(82.2), 0.02), []);
+    assert.deepEqual(trackRangeEdges(near, at(81), 0.02), []);
+    // Well back inside, then close again: one alert, and none while it stays close.
+    assert.deepEqual(trackRangeEdges(near, at(100), 0.02), []);
+    const [alert] = trackRangeEdges(near, at(81), 0.02);
+    assert.deepEqual([alert.pairLabel, alert.side], ['A/B', 'lower']);
+    assert.deepEqual(trackRangeEdges(near, at(80.5), 0.02), []);
+    // Leaving the range is the other alert; coming back in close to the edge is not announced either.
+    assert.deepEqual(trackRangeEdges(near, at(79, {inRange: false}), 0.02), []);
+    assert.deepEqual(trackRangeEdges(near, at(80.5), 0.02), []);
+    // The upper edge, on a position seen far from it first.
+    const other = new Map();
+    trackRangeEdges(other, at(100), 0.02);
+    assert.equal(trackRangeEdges(other, at(119), 0.02)[0].side, 'upper');
+    // A gap in the liquidity: the two prices bound no range, so nothing is said. Off at 0.
+    const broken = new Map();
+    trackRangeEdges(broken, at(100, {rangeUnbroken: false}), 0.02);
+    assert.deepEqual(trackRangeEdges(broken, at(81, {rangeUnbroken: false}), 0.02), []);
+    assert.deepEqual(trackRangeEdges(new Map([['1', false]]), at(81), 0), []);
+});
+
+test('trackClaimable says once that the rewards reached the amount, and again only after a claim', () => {
+    const rewards = usd => ({totals: {rewards: usd}});
+    const state = {};
+    assert.equal(trackClaimable(state, rewards(25), 20), false);
+    assert.equal(trackClaimable(state, rewards(30), 20), false);
+    assert.equal(trackClaimable(state, rewards(1), 20), false);
+    assert.equal(trackClaimable(state, rewards(20), 20), true);
+    assert.equal(trackClaimable(state, rewards(22), 20), false);
+    assert.equal(trackClaimable({above: false}, rewards(50), 0), false);
+});
+
+test('disguisePortfolio scales what depends on the holdings and drops the pool share', () => {
+    const portfolio = {
+        positions: [
+            {kind: 'liquidity', amountA: 10, amountB: 4, usdValue: 100, share: 0.02, tvlUsd: 5000, aprFraction: 0.1, priceNow: 2},
+            {kind: 'farm', amountA: 5, amountB: 0, usdValue: 50, rewards: [{symbol: 'X', amount: 2, usdValue: 6}, {symbol: 'Y', amount: 1, usdValue: null}]},
+            {kind: 'wallet', amountA: 7, amountB: 0, usdValue: 70},
+        ],
+        totals: {wallet: 70, liquidity: 100, farms: 50, rewards: 6, all: 226},
+        totalUsd: 226,
+        weightedApr: 0.1,
+    };
+    const shown = disguisePortfolio(portfolio, 0.5);
+    assert.deepEqual(shown.positions[0], {kind: 'liquidity', amountA: 5, amountB: 2, usdValue: 50, share: null, tvlUsd: 5000, aprFraction: 0.1, priceNow: 2});
+    assert.deepEqual(shown.positions[1].rewards, [{symbol: 'X', amount: 1, usdValue: 3}, {symbol: 'Y', amount: 0.5, usdValue: null}]);
+    assert.deepEqual(shown.positions[2], {kind: 'wallet', amountA: 3.5, amountB: 0, usdValue: 35});
+    assert.deepEqual(shown.totals, {wallet: 35, liquidity: 50, farms: 25, rewards: 3, all: 113});
+    assert.deepEqual([shown.totalUsd, shown.weightedApr], [113, 0.1]);
+    assert.equal(portfolio.positions[0].share, 0.02);
 });

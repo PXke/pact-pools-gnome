@@ -48,6 +48,18 @@
       <summary>Notify when a position leaves its range</summary>
       <description>Show a notification when a concentrated-liquidity position that was in range stops earning because the price left its range.</description>
     </key>
+    <key name="range-edge-alert-percent" type="d">
+      <default>2.0</default>
+      <range min="0" max="50"/>
+      <summary>Alert when the price nears the edge of a range</summary>
+      <description>Show a notification when a price move of this many percent would take an in-range position out of its range. 0 turns the alert off.</description>
+    </key>
+    <key name="claim-reminder-usd" type="i">
+      <default>0</default>
+      <range min="0" max="1000000"/>
+      <summary>Remind to claim rewards</summary>
+      <description>Show a notification when the rewards to claim are worth this many dollars. 0 turns the reminder off.</description>
+    </key>
     <key name="value-history" type="(sa(dd))">
       <default>('', [])</default>
       <summary>Recent portfolio totals</summary>

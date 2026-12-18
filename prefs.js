@@ -200,6 +200,35 @@ export default class PactPoolsPreferences extends ExtensionPreferences {
         settings.bind('notify-out-of-range', rangeRow, 'active', Gio.SettingsBindFlags.DEFAULT);
         displayGroup.add(rangeRow);
 
+        const edgeRow = new Adw.SpinRow({
+            title: _('Alert before a position leaves its range (%)'),
+            subtitle: _('A notification when a price move this small would take it out of range; 0 for none'),
+            digits: 1,
+            adjustment: new Gtk.Adjustment({
+                lower: 0,
+                upper: 50,
+                step_increment: 0.5,
+                page_increment: 5,
+                value: settings.get_double('range-edge-alert-percent'),
+            }),
+        });
+        settings.bind('range-edge-alert-percent', edgeRow, 'value', Gio.SettingsBindFlags.DEFAULT);
+        displayGroup.add(edgeRow);
+
+        const claimRow = new Adw.SpinRow({
+            title: _('Remind me to claim rewards (USD)'),
+            subtitle: _('A notification when the rewards to claim are worth this much; 0 for none'),
+            adjustment: new Gtk.Adjustment({
+                lower: 0,
+                upper: 1000000,
+                step_increment: 5,
+                page_increment: 50,
+                value: settings.get_int('claim-reminder-usd'),
+            }),
+        });
+        settings.bind('claim-reminder-usd', claimRow, 'value', Gio.SettingsBindFlags.DEFAULT);
+        displayGroup.add(claimRow);
+
         const historyRow = new Adw.ActionRow({
             title: _('Stored hourly totals'),
             subtitle: _('Up to two days of portfolio totals are kept to show the change over a day'),

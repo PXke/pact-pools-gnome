@@ -19,10 +19,13 @@ The total is **Wallet + Liquidity + Farms + Rewards**, the same four parts as Pa
 - **Token logos** next to the pairs and holdings, for the most used tokens. They can be turned off in Preferences.
 - **Wallet**: ALGO and tokens at Pact's prices. Holdings under $1 share one line (the limit is a setting) and always count in the total.
 - **Change over the last day**: the total compared with what it was about 24 hours ago, once the extension has run that long.
+- **Alerts**: a notification when a position leaves its range, another before it does (when a price move of 2% would take it out; the distance is a setting, 0 turns it off), and an optional reminder when your rewards to claim pass an amount you set. Each comes once, not at every refresh.
 - **Light and dark**: colours adapt to the shell theme.
 - **Small animations**: the ring draws itself when the menu opens, a range dot slides to where the price moved, and the top bar title pulses three times when a position leaves its range. They follow the system's animation setting.
 
-Click a pool or farm in the menu to pin it to the top bar instead of the total. Privacy mode hides every amount in the top bar until you open the menu.
+Click a pool or farm in the menu to pin it to the top bar instead of the total. Privacy mode hides every amount in the top bar until you open the menu. A middle click on the top bar opens Pact's app, on the pinned pool or farm if there is one.
+
+To share a screenshot without showing what you hold, turn on "Scale amounts for a screenshot" in the menu: every amount is multiplied by a hidden number, the pool share is hidden, and a note in the menu says the amounts are not real. It turns itself off when the extension restarts.
 
 The interface is in English and French. To add a language, copy `po/pact-pools@pxke.me.pot` to `po/<language>.po`, translate it and open a pull request.
 
