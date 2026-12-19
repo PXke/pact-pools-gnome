@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Pact Pools Tracker\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-18 19:39+0100\n"
+"POT-Creation-Date: 2026-12-19 13:48+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -232,30 +232,30 @@ msgstr ""
 
 #: extension.js:1086
 #, no-javascript-format
-msgid "Fees earned: {amount} since {date}"
+msgid "Fees: {amountA} {symbolA} + {amountB} {symbolB} ({usd}) since {date}"
 msgstr ""
 
-#: extension.js:1099
+#: extension.js:1103
 #, no-javascript-format
 msgid "{share}% of pool"
 msgstr ""
 
-#: extension.js:1105
+#: extension.js:1109
 #, no-javascript-format
 msgid "in range"
 msgstr ""
 
-#: extension.js:1105
+#: extension.js:1109
 #, no-javascript-format
 msgid "out of range"
 msgstr ""
 
-#: extension.js:1117
+#: extension.js:1121
 #, no-javascript-format
 msgid "staked in farm"
 msgstr ""
 
-#: extension.js:1117
+#: extension.js:1121
 #, no-javascript-format
 msgid "incl. farm stake"
 msgstr ""
@@ -512,6 +512,6 @@ msgstr ""
 msgid "Old farm"
 msgstr ""
 
-#: lib/pact.js:1365
+#: lib/pact.js:1371
 msgid "{change} in {hours} h"
 msgstr ""

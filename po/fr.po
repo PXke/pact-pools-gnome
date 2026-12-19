@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Pact Pools Tracker\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-18 19:39+0100\n"
+"POT-Creation-Date: 2026-12-19 13:48+0100\n"
 "PO-Revision-Date: 2026-12-18 13:43+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -237,30 +237,30 @@ msgstr "{low} – {high} {quote}/{base} · actuellement {now}"
 
 #: extension.js:1086
 #, no-javascript-format
-msgid "Fees earned: {amount} since {date}"
-msgstr "Frais gagnés : {amount} depuis le {date}"
+msgid "Fees: {amountA} {symbolA} + {amountB} {symbolB} ({usd}) since {date}"
+msgstr "Frais : {amountA} {symbolA} + {amountB} {symbolB} ({usd}) depuis le {date}"
 
-#: extension.js:1099
+#: extension.js:1103
 #, no-javascript-format
 msgid "{share}% of pool"
 msgstr "{share} % du pool"
 
-#: extension.js:1105
+#: extension.js:1109
 #, no-javascript-format
 msgid "in range"
 msgstr "dans la fourchette"
 
-#: extension.js:1105
+#: extension.js:1109
 #, no-javascript-format
 msgid "out of range"
 msgstr "hors de la fourchette"
 
-#: extension.js:1117
+#: extension.js:1121
 #, no-javascript-format
 msgid "staked in farm"
 msgstr "déposé en ferme"
 
-#: extension.js:1117
+#: extension.js:1121
 #, no-javascript-format
 msgid "incl. farm stake"
 msgstr "dépôt en ferme inclus"
@@ -439,7 +439,9 @@ msgstr "Afficher les frais gagnés"
 msgid ""
 "For concentrated-liquidity positions, since they were opened. This sends "
 "your wallet addresses to the Pact API, which otherwise never receives them"
-msgstr "Pour les positions de liquidité concentrée, depuis leur ouverture. Cela envoie vos adresses à l’API de Pact, qui ne les reçoit jamais autrement"
+msgstr ""
+"Pour les positions de liquidité concentrée, depuis leur ouverture. Cela "
+"envoie vos adresses à l’API de Pact, qui ne les reçoit jamais autrement"
 
 #: prefs.js:211
 #, no-javascript-format
@@ -544,6 +546,8 @@ msgstr "À réclamer : {rewards}"
 msgid "Old farm"
 msgstr "Ancienne ferme"
 
-#: lib/pact.js:1365
+#: lib/pact.js:1371
 msgid "{change} in {hours} h"
 msgstr "{change} en {hours} h"
+
+#, no-javascript-format

@@ -784,7 +784,7 @@ test('trackClaimable says once that the rewards reached the amount, and again on
 test('disguisePortfolio scales what depends on the holdings and drops the pool share', () => {
     const portfolio = {
         positions: [
-            {kind: 'liquidity', amountA: 10, amountB: 4, usdValue: 100, feesUsd: 3, share: 0.02, tvlUsd: 5000, aprFraction: 0.1, priceNow: 2},
+            {kind: 'liquidity', amountA: 10, amountB: 4, usdValue: 100, feesA: 1, feesB: 0.5, feesUsd: 3, share: 0.02, tvlUsd: 5000, aprFraction: 0.1, priceNow: 2},
             {kind: 'farm', amountA: 5, amountB: 0, usdValue: 50, rewards: [{symbol: 'X', amount: 2, usdValue: 6}, {symbol: 'Y', amount: 1, usdValue: null}]},
             {kind: 'wallet', amountA: 7, amountB: 0, usdValue: 70},
         ],
@@ -793,7 +793,7 @@ test('disguisePortfolio scales what depends on the holdings and drops the pool s
         weightedApr: 0.1,
     };
     const shown = disguisePortfolio(portfolio, 0.5);
-    assert.deepEqual(shown.positions[0], {kind: 'liquidity', amountA: 5, amountB: 2, usdValue: 50, feesUsd: 1.5, share: null, tvlUsd: 5000, aprFraction: 0.1, priceNow: 2});
+    assert.deepEqual(shown.positions[0], {kind: 'liquidity', amountA: 5, amountB: 2, usdValue: 50, feesA: 0.5, feesB: 0.25, feesUsd: 1.5, share: null, tvlUsd: 5000, aprFraction: 0.1, priceNow: 2});
     assert.deepEqual(shown.positions[1].rewards, [{symbol: 'X', amount: 1, usdValue: 3}, {symbol: 'Y', amount: 0.5, usdValue: null}]);
     assert.deepEqual(shown.positions[2], {kind: 'wallet', amountA: 3.5, amountB: 0, usdValue: 35});
     assert.deepEqual(shown.totals, {wallet: 35, liquidity: 50, farms: 25, rewards: 3, all: 113});

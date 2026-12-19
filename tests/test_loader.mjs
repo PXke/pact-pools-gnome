@@ -335,6 +335,8 @@ test('fees earned come from Pact\'s deposit records, and the address goes to Pac
     const position = byId(await withFees(asked.fetchJson))[CLMM_POOL_ID];
     // Tick 5 holds 100 of the position's 110 units of token A, and a tenth of it is fees.
     near(position.feesUsd, 5000 * CLMM_SHARE * 10 / 110);
+    near(position.feesA, 10 / 1e6);
+    assert.equal(position.feesB, 0);
     assert.equal(position.feesSince, 1_700_000_000);
     assert.equal(asked.requests.filter(url => url.includes(WALLET) && url.startsWith(PACT)).length, 1);
 
