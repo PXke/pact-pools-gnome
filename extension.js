@@ -1082,17 +1082,30 @@ export default class PactPoolsExtension extends Extension {
         }
 
         if (pos.feesUsd !== undefined) {
-            vbox.add_child(new St.Label({
-                text: fill(_('Fees: {amountA} {symbolA} + {amountB} {symbolB} ({usd}) since {date}'), {
-                    amountA: formatTokenAmount(pos.feesA),
-                    symbolA: pos.symbolA,
-                    amountB: formatTokenAmount(pos.feesB),
-                    symbolB: pos.symbolB,
-                    usd: formatUsd(pos.feesUsd, {cents: true}),
-                    date: GLib.DateTime.new_from_unix_local(pos.feesSince).format('%e %b %Y').trim(),
+            // What the position has earned: since when, both tokens in the gain colour, and the dollar value
+            // as a tag at the right edge, under the position's own value.
+            const since = GLib.DateTime.new_from_unix_local(pos.feesSince);
+            const fees = new St.BoxLayout({style_class: 'pact-fees', x_expand: true});
+            fees.add_child(new St.Label({
+                // The year only when it is not this one.
+                text: fill(_('Fees since {date}'), {
+                    date: since.format(since.get_year() === GLib.DateTime.new_now_local().get_year() ? '%e %b' : '%e %b %Y').trim(),
                 }),
                 style_class: 'pact-pool-sub',
+                y_align: Clutter.ActorAlign.CENTER,
             }));
+            fees.add_child(new St.Label({
+                text: `${formatTokenAmount(pos.feesA)} ${pos.symbolA}  +  ${formatTokenAmount(pos.feesB)} ${pos.symbolB}`,
+                style_class: 'pact-fees-amounts',
+                y_align: Clutter.ActorAlign.CENTER,
+                x_expand: true,
+            }));
+            fees.add_child(new St.Label({
+                text: `+${formatUsd(pos.feesUsd, {cents: true})}`,
+                style_class: 'pact-chip pact-chip-gain',
+                y_align: Clutter.ActorAlign.CENTER,
+            }));
+            vbox.add_child(fees);
         }
 
         // Pool share / TVL / staked metadata line (liquidity only)

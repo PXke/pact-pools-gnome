@@ -179,6 +179,19 @@
     background-color: rgba(255, 123, 99, 0.14);
 }
 
+/* The fees a position has earned: label, both token amounts, and the dollar value as a tag */
+.pact-fees {
+    spacing: 8px;
+    margin: 2px 0;
+}
+
+.pact-fees-amounts {
+    font-size: 0.78em;
+    font-weight: 600;
+    color: #57e389;
+    font-variant-numeric: tabular-nums;
+}
+
 .pact-range-bar {
     height: 12px;
     margin: 3px 0 2px 0;
@@ -192,6 +205,10 @@
 .pact-light.pact-out-of-range .pact-panel-title,
 .pact-light .pact-warning {
     color: #9c6e03;
+}
+
+.pact-light .pact-fees-amounts {
+    color: #1b8553;
 }
 
 .pact-light .pact-chip-gain {
