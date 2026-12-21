@@ -32,6 +32,11 @@
       <summary>Privacy mode in top bar</summary>
       <description>Show only "pact.fi" in the top bar and hide all dollar amounts and APR until the menu is clicked.</description>
     </key>
+    <key name="pin-hint-seen" type="b">
+      <default>false</default>
+      <summary>Pin hint seen</summary>
+      <description>Set once a pool or farm has been pinned, so the menu stops explaining how to pin one.</description>
+    </key>
     <key name="wallet-row-min-usd" type="i">
       <default>1</default>
       <range min="0" max="100000"/>

@@ -5,12 +5,14 @@
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import PangoCairo from 'gi://PangoCairo';
 import Soup from 'gi://Soup';
 import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
+import {ensureActorVisibleInScrollView} from 'resource:///org/gnome/shell/misc/animationUtils.js';
 import {Extension, gettext as _, ngettext} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {CancelledError, loadPortfolio} from './lib/loader.js';
@@ -20,6 +22,7 @@ import {
     disguisePortfolio,
     fill,
     foldSmallRows,
+    changeDirection,
     formatChange,
     formatFarmRewards,
     formatPct,
@@ -120,13 +123,17 @@ function drawnBar(styleClass, draw, {expand = true} = {}) {
         // The track takes the menu's text colour, so it shows on a light and on a dark menu.
         const track = () => cr.setSourceRGBA(text.red / 255, text.green / 255, text.blue / 255, 0.16);
         const colors = hasLightBackground(area) ? DRAWN_COLORS.light : DRAWN_COLORS.dark;
-        const foreground = () => cr.setSourceRGBA(text.red / 255, text.green / 255, text.blue / 255, 1);
+        const foreground = (alpha = 1) => cr.setSourceRGBA(text.red / 255, text.green / 255, text.blue / 255, alpha);
         draw(cr, width, height, track, colors, foreground);
         cr.$dispose();
     });
     return area;
 }
 // Order of the portfolio sections in the dropdown.
+// The range bar's height, and the space between it, its prices and the ends of the range, in pixels.
+const RANGE_BAR_HEIGHT = 12;
+const RANGE_LABEL_GAP = 4;
+const CHANGE_CHIP_CLASSES = {gain: 'pact-chip pact-chip-gain', loss: 'pact-chip pact-chip-loss', flat: 'pact-chip'};
 const POSITION_SECTIONS = [['liquidity', N_('Liquidity')], ['farm', N_('Farms')], ['wallet', N_('Wallet')]];
 
 function timeNow() {
@@ -340,6 +347,8 @@ export default class PactPoolsExtension extends Extension {
         if (!this._settings)
             return;
         this._settings.set_string('pinned-target', String(target || 'total'));
+        if (target !== 'total')
+            this._settings.set_boolean('pin-hint-seen', true);
         this._renderAll();
     }
 
@@ -677,12 +686,12 @@ export default class PactPoolsExtension extends Extension {
             menu.addMenuItem(loading);
         } else {
             // Hint header
-            const hintText = this._drawn.partial
-                ? _('Click a pool or farm to pin it in the top bar · partial total')
-                : _('Click a pool or farm to pin it in the top bar');
-            const hint = new PopupMenu.PopupMenuItem(hintText, {reactive: false});
-            hint.label.add_style_class_name('pact-menu-section-hint');
-            menu.addMenuItem(hint);
+            // Shown until a pool or farm has been pinned once.
+            if (!this._settings.get_boolean('pin-hint-seen')) {
+                const hint = new PopupMenu.PopupMenuItem(_('Click a pool or farm to pin it in the top bar'), {reactive: false});
+                hint.label.add_style_class_name('pact-menu-section-hint');
+                menu.addMenuItem(hint);
+            }
 
             // Total portfolio row (clickable to pin 'total')
             menu.addMenuItem(this._buildTotalRow(resolved === 'total'));
@@ -696,6 +705,27 @@ export default class PactPoolsExtension extends Extension {
                 none.label.add_style_class_name('pact-empty-label');
                 menu.addMenuItem(none);
             }
+            // The positions scroll when they are taller than the screen; the total above and the
+            // actions below stay in view.
+            const positions = new PopupMenu.PopupMenuSection();
+            const scroll = new St.ScrollView({
+                style_class: 'pact-positions-scroll',
+                hscrollbar_policy: St.PolicyType.NEVER,
+                vscrollbar_policy: St.PolicyType.AUTOMATIC,
+                overlay_scrollbars: true,
+            });
+            const scrollSection = new PopupMenu.PopupMenuSection();
+            scrollSection.addMenuItem(positions);
+            scrollSection.box.remove_child(positions.actor);
+            scroll.set_child(positions.actor);
+            scrollSection.actor.add_child(scroll);
+            if (this._drawn.positions.length > 0)
+                menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+            menu.addMenuItem(scrollSection);
+            const addPosition = item => {
+                item.connect('key-focus-in', () => ensureActorVisibleInScrollView(scroll, item));
+                positions.addMenuItem(item);
+            };
             const minUsd = this._settings.get_int('wallet-row-min-usd');
             for (const [kind, title] of POSITION_SECTIONS) {
                 const ofKind = this._drawn.positions.filter(pos => pos.kind === kind);
@@ -707,10 +737,10 @@ export default class PactPoolsExtension extends Extension {
                     style: `background-color: ${PART_COLORS[SECTION_PARTS[kind]]};`,
                     y_align: Clutter.ActorAlign.CENTER,
                 }), sectionHeader.label);
-                menu.addMenuItem(sectionHeader);
+                positions.addMenuItem(sectionHeader);
                 const {rows, foldedCount, foldedUsd} = foldSmallRows(ofKind, minUsd);
                 for (const pos of rows)
-                    menu.addMenuItem(this._buildPoolRow(pos, resolved === pos.poolId));
+                    addPosition(this._buildPoolRow(pos, resolved === pos.poolId));
                 if (foldedCount > 0) {
                     const small = new PopupMenu.PopupMenuItem(
                         fill(
@@ -720,7 +750,7 @@ export default class PactPoolsExtension extends Extension {
                         {reactive: false}
                     );
                     small.label.add_style_class_name('pact-status-label');
-                    menu.addMenuItem(small);
+                    positions.addMenuItem(small);
                 }
             }
         }
@@ -731,18 +761,14 @@ export default class PactPoolsExtension extends Extension {
         const statusParts = [];
         if (this._lastUpdatedLabel)
             statusParts.push(fill(_('Updated {time}'), {time: this._lastUpdatedLabel}));
-        if (this._drawn) {
-            const count = this._drawn.poolCount;
-            statusParts.push(fill(ngettext('{count} pool', '{count} pools', count), {count}));
-        }
+        if (this._drawn?.partial)
+            statusParts.push(_('partial total'));
         if (this._drawn?.unpricedCount > 0) {
             statusParts.push(fill(
                 ngettext('{count} holding unpriced', '{count} holdings unpriced', this._drawn.unpricedCount),
                 {count: this._drawn.unpricedCount}
             ));
         }
-        if (wallets.length > 1)
-            statusParts.push(fill(ngettext('{count} wallet', '{count} wallets', wallets.length), {count: wallets.length}));
         if (this._stale && this._lastError)
             statusParts.push(_('stale'));
         if (this._disguise > 0)
@@ -756,28 +782,57 @@ export default class PactPoolsExtension extends Extension {
             menu.addMenuItem(statusItem);
         }
 
-        const privacySwitch = new PopupMenu.PopupSwitchMenuItem(
-            _('Hide amounts in top bar'),
-            this._settings.get_boolean('privacy-mode')
-        );
-        privacySwitch.connect('toggled', (_item, state) => {
-            this._settings?.set_boolean('privacy-mode', state);
-        });
-        menu.addMenuItem(privacySwitch);
-
-        // For a screenshot to share: every amount is multiplied by a number drawn now and never shown.
-        const disguiseSwitch = new PopupMenu.PopupSwitchMenuItem(_('Scale amounts for a screenshot'), this._disguise > 0);
-        disguiseSwitch.connect('toggled', (_item, state) => {
-            this._disguise = state ? disguiseFactor() : 0;
-            this._renderAll();
-        });
-        menu.addMenuItem(disguiseSwitch);
-
-        menu.addAction(_('Refresh now'), () => this._refresh('manual'));
-        menu.addAction(_('Preferences'), () => this.openPreferences());
+        menu.addMenuItem(this._buildActionsRow());
         // Rebuilt while open and at rest (a refresh came in): the dots are seen where they now stand.
         if (menu.isOpen && !this._revealTimeline)
             this._finishReveal();
+    }
+
+    // The menu's actions as one line of round buttons, so the positions keep the height. The name of the
+    // button under the pointer or the keyboard focus is written at the left.
+    _buildActionsRow() {
+        const item = new PopupMenu.PopupBaseMenuItem({reactive: false, can_focus: false});
+        const hint = new St.Label({
+            style_class: 'pact-action-hint',
+            x_expand: true,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        const box = new St.BoxLayout({style_class: 'pact-actions', x_expand: true});
+        box.add_child(hint);
+        const addButton = (iconName, name, onClicked, checked) => {
+            const button = new St.Button({
+                style_class: 'pact-action-btn',
+                can_focus: true,
+                track_hover: true,
+                toggle_mode: checked !== undefined,
+                checked: checked === true,
+                accessible_name: name,
+                child: new St.Icon({icon_name: iconName, icon_size: 16}),
+            });
+            const describe = () => {
+                hint.text = button.hover || button.has_key_focus() ? name : '';
+            };
+            button.connect('notify::hover', describe);
+            button.connect('key-focus-in', describe);
+            button.connect('key-focus-out', describe);
+            button.connect('clicked', () => onClicked(button.checked));
+            box.add_child(button);
+        };
+        addButton('view-conceal-symbolic', _('Hide amounts in top bar'),
+            state => this._settings?.set_boolean('privacy-mode', state),
+            this._settings.get_boolean('privacy-mode'));
+        // For a screenshot to share: every amount is multiplied by a number drawn now and never shown.
+        addButton('camera-photo-symbolic', _('Scale amounts for a screenshot'), state => {
+            this._disguise = state ? disguiseFactor() : 0;
+            this._renderAll();
+        }, this._disguise > 0);
+        addButton('view-refresh-symbolic', _('Refresh now'), () => this._refresh('manual'));
+        addButton('emblem-system-symbolic', _('Preferences'), () => {
+            this._button?.menu.close();
+            this.openPreferences();
+        });
+        item.add_child(box);
+        return item;
     }
 
     _buildTotalRow(isPinned) {
@@ -822,7 +877,7 @@ export default class PactPoolsExtension extends Extension {
         if (change) {
             header.add_child(new St.Label({
                 text: formatChange(change, _),
-                style_class: change.usd < 0 ? 'pact-chip pact-chip-loss' : 'pact-chip pact-chip-gain',
+                style_class: CHANGE_CHIP_CLASSES[changeDirection(change)],
                 y_align: Clutter.ActorAlign.CENTER,
             }));
         }
@@ -925,7 +980,10 @@ export default class PactPoolsExtension extends Extension {
     _buildPoolRow(pos, isPinned) {
         // A row without a value of its own (rewards left in an old farm) has nothing to pin.
         const pinnable = pos.kind !== 'wallet' && pos.usdValue > 0;
-        const item = new PopupMenu.PopupBaseMenuItem({activate: pinnable});
+        const item = new PopupMenu.PopupBaseMenuItem({
+            activate: pinnable,
+            style_class: pos.kind === 'wallet' ? 'pact-holding' : 'pact-position',
+        });
         const row = new St.BoxLayout({
             style_class: 'pact-row-box',
             x_expand: true,
@@ -1032,46 +1090,94 @@ export default class PactPoolsExtension extends Extension {
             }
         }
 
-        if (pos.priceLow !== undefined) {
+        // With a gap in the liquidity the two prices do not bound one range, so there is no bar to draw.
+        const marker = pos.priceLow !== undefined && pos.rangeUnbroken
+            ? rangeBarMarker({low: pos.priceLow, high: pos.priceHigh, now: pos.priceNow})
+            : null;
+        if (marker !== null) {
+            this._markerTargets.set(pos.poolId, marker);
+            const bar = drawnBar('pact-range-bar', (cr, width, _height, track, colors, foreground) => {
+                const from = this._markersShown.get(pos.poolId) ?? marker;
+                const shown = from + (marker - from) * this._reveal;
+                const color = pos.inRange ? colors.good : colors.warning;
+                const bandHeight = RANGE_BAR_HEIGHT / 2;
+                cr.translate(0, (RANGE_BAR_HEIGHT - bandHeight) / 2);
+                roundedSpan(cr, width, bandHeight, 0, 1);
+                track();
+                cr.fill();
+                roundedSpan(cr, width, bandHeight, RANGE_BAR_BAND.start, RANGE_BAR_BAND.end);
+                setColor(cr, color, pos.inRange ? 0.75 : 0.4);
+                cr.fill();
+                cr.translate(0, -(RANGE_BAR_HEIGHT - bandHeight) / 2);
+                cr.arc(shown * width, RANGE_BAR_HEIGHT / 2, RANGE_BAR_HEIGHT / 2 - 1, 0, 2 * Math.PI);
+                foreground();
+                cr.fillPreserve();
+                cr.setLineWidth(2);
+                setColor(cr, color);
+                cr.stroke();
+
+                // The prices under the bar: each bound at its end of the range, the price now under the dot.
+                // A bound is written on the side of its end that the dot is not on, and the price now stays on
+                // the dot's side of both ends, so two prices never share a place.
+                const layout = PangoCairo.create_layout(cr);
+                layout.set_font_description(bar.get_theme_node().get_font());
+                const write = (text, x, anchor, paint) => {
+                    layout.set_text(text, -1);
+                    const [textWidth] = layout.get_pixel_size();
+                    const left = Math.min(width - textWidth, Math.max(0, x - textWidth * anchor));
+                    cr.moveTo(left, RANGE_BAR_HEIGHT + RANGE_LABEL_GAP);
+                    paint();
+                    PangoCairo.show_layout(cr, layout);
+                    return textWidth;
+                };
+                const dim = () => foreground(0.72);
+                const start = RANGE_BAR_BAND.start * width;
+                const end = RANGE_BAR_BAND.end * width;
+                const below = marker < RANGE_BAR_BAND.start;
+                const above = marker > RANGE_BAR_BAND.end;
+                write(formatPrice(pos.priceLow), below ? start + RANGE_LABEL_GAP : start - RANGE_LABEL_GAP, below ? 0 : 1, dim);
+                write(formatPrice(pos.priceHigh), above ? end - RANGE_LABEL_GAP : end + RANGE_LABEL_GAP, above ? 1 : 0, dim);
+                layout.set_text(formatPrice(pos.priceNow), -1);
+                const half = layout.get_pixel_size()[0] / 2 + RANGE_LABEL_GAP;
+                const [nearest, farthest] = below ? [half, start - half] : above ? [end + half, width - half] : [start + half, end - half];
+                write(formatPrice(pos.priceNow), Math.min(farthest, Math.max(nearest, shown * width)), 0.5,
+                    pos.inRange ? () => foreground() : () => setColor(cr, color));
+            });
+            this._revealAreas.push(bar);
+            vbox.add_child(bar);
+        } else if (pos.priceLow !== undefined) {
             vbox.add_child(new St.Label({
-                text: fill(_('{low} – {high} {quote}/{base} · now {now}'), {
-                    low: formatPrice(pos.priceLow),
-                    high: formatPrice(pos.priceHigh),
-                    quote: pos.symbolB,
-                    base: pos.symbolA,
-                    now: formatPrice(pos.priceNow),
-                }),
+                text: `${formatPrice(pos.priceLow)} – ${formatPrice(pos.priceHigh)}`,
                 style_class: 'pact-pool-sub',
             }));
-            // With a gap in the liquidity the two prices do not bound one range, so there is no bar to draw.
-            const marker = pos.rangeUnbroken
-                ? rangeBarMarker({low: pos.priceLow, high: pos.priceHigh, now: pos.priceNow})
+        }
+
+        // What the range needs reading for: in or out, how far from the edge, and the unit of its prices.
+        if (pos.inRange !== undefined) {
+            const stateParts = [pos.inRange ? _('in range') : _('out of range')];
+            const distance = pos.rangeUnbroken
+                ? rangeEdgeDistance({low: pos.priceLow, high: pos.priceHigh, now: pos.priceNow})
                 : null;
-            if (marker !== null) {
-                this._markerTargets.set(pos.poolId, marker);
-                const bar = drawnBar('pact-range-bar', (cr, width, height, track, colors, foreground) => {
-                    const from = this._markersShown.get(pos.poolId) ?? marker;
-                    const shown = from + (marker - from) * this._reveal;
-                    const color = pos.inRange ? colors.good : colors.warning;
-                    const bandHeight = height / 2;
-                    cr.translate(0, (height - bandHeight) / 2);
-                    roundedSpan(cr, width, bandHeight, 0, 1);
-                    track();
-                    cr.fill();
-                    roundedSpan(cr, width, bandHeight, RANGE_BAR_BAND.start, RANGE_BAR_BAND.end);
-                    setColor(cr, color, pos.inRange ? 0.75 : 0.4);
-                    cr.fill();
-                    cr.translate(0, -(height - bandHeight) / 2);
-                    cr.arc(shown * width, height / 2, height / 2 - 1, 0, 2 * Math.PI);
-                    foreground();
-                    cr.fillPreserve();
-                    cr.setLineWidth(2);
-                    setColor(cr, color);
-                    cr.stroke();
-                });
-                this._revealAreas.push(bar);
-                vbox.add_child(bar);
+            // In range is read from the pool's active tick, the distance from prices: say it only when both agree.
+            if (distance && pos.inRange === ['lower', 'upper'].includes(distance.side)) {
+                stateParts.push(fill(_(RANGE_DISTANCE_TEXTS[distance.side]), {
+                    distance: (distance.fraction * 100).toFixed(1),
+                }));
             }
+            const state = new St.BoxLayout({style_class: 'pact-pool-header', x_expand: true});
+            state.add_child(new St.Label({
+                text: stateParts.join(' · '),
+                style_class: pos.inRange ? 'pact-pool-state' : 'pact-pool-state pact-warning',
+                x_expand: true,
+            }));
+            if (pos.priceLow !== undefined) {
+                state.add_child(new St.Label({
+                    text: `${pos.symbolB}/${pos.symbolA}`,
+                    style_class: 'pact-pool-sub',
+                    y_align: Clutter.ActorAlign.CENTER,
+                }));
+            }
+            vbox.add_child(state);
         }
 
         if (pos.rewards?.length > 0) {
@@ -1079,6 +1185,20 @@ export default class PactPoolsExtension extends Extension {
                 text: formatFarmRewards(pos.rewards, _),
                 style_class: 'pact-pool-sub',
             }));
+        }
+
+        // Pool share / TVL / staked metadata line (liquidity only)
+        if (pos.kind === 'liquidity') {
+            const poolParts = [`TVL ${formatUsd(pos.tvlUsd, {compact: true})}`];
+            // Without a share while the amounts are scaled: with the TVL it would give the real value.
+            if (pos.share !== null) {
+                poolParts.unshift(fill(_('{share}% of pool'), {
+                    share: (pos.share * 100).toFixed((pos.share * 100) >= 0.01 ? 2 : 4),
+                }));
+            }
+            if (pos.hasStakedLp)
+                poolParts.push(pos.stakedFraction >= 0.999 ? _('staked in farm') : _('incl. farm stake'));
+            vbox.add_child(new St.Label({text: poolParts.join(' · '), style_class: 'pact-pool-sub'}));
         }
 
         if (pos.feesUsd !== undefined) {
@@ -1106,38 +1226,6 @@ export default class PactPoolsExtension extends Extension {
                 y_align: Clutter.ActorAlign.CENTER,
             }));
             vbox.add_child(fees);
-        }
-
-        // Pool share / TVL / staked metadata line (liquidity only)
-        if (pos.kind === 'liquidity') {
-            const poolParts = [`TVL ${formatUsd(pos.tvlUsd, {compact: true})}`];
-            // Without a share while the amounts are scaled: with the TVL it would give the real value.
-            if (pos.share !== null) {
-                poolParts.unshift(fill(_('{share}% of pool'), {
-                    share: (pos.share * 100).toFixed((pos.share * 100) >= 0.01 ? 2 : 4),
-                }));
-            }
-            const subParts = [];
-            if (pos.inRange !== undefined) {
-                subParts.push(pos.inRange ? _('in range') : _('out of range'));
-                const distance = pos.rangeUnbroken
-                    ? rangeEdgeDistance({low: pos.priceLow, high: pos.priceHigh, now: pos.priceNow})
-                    : null;
-                // In range is read from the pool's active tick, the distance from prices: say it only when both agree.
-                if (distance && pos.inRange === ['lower', 'upper'].includes(distance.side)) {
-                    subParts.push(fill(_(RANGE_DISTANCE_TEXTS[distance.side]), {
-                        distance: (distance.fraction * 100).toFixed(1),
-                    }));
-                }
-            }
-            if (pos.hasStakedLp)
-                poolParts.push(pos.stakedFraction >= 0.999 ? _('staked in farm') : _('incl. farm stake'));
-            // Out of range is what needs reading first; in range it follows the pool figures.
-            const ordered = pos.inRange === false ? [...subParts, ...poolParts] : [...poolParts, ...subParts];
-            vbox.add_child(new St.Label({
-                text: ordered.join(' · '),
-                style_class: pos.inRange === false ? 'pact-pool-sub pact-warning' : 'pact-pool-sub',
-            }));
         }
 
         item.add_child(row);

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Pact Pools Tracker\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-19 13:54+0100\n"
+"POT-Creation-Date: 2026-12-21 10:28+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -18,246 +18,227 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
 
-#: extension.js:57 extension.js:130
+#: extension.js:60 extension.js:137
 #, no-javascript-format
 msgid "Wallet"
 msgstr ""
 
-#: extension.js:57 extension.js:130
+#: extension.js:60 extension.js:137
 #, no-javascript-format
 msgid "Liquidity"
 msgstr ""
 
-#: extension.js:57 extension.js:130
+#: extension.js:60 extension.js:137
 #, no-javascript-format
 msgid "Farms"
 msgstr ""
 
-#: extension.js:57
+#: extension.js:60
 #, no-javascript-format
 msgid "Rewards"
 msgstr ""
 
-#: extension.js:66
+#: extension.js:69
 #, no-javascript-format
 msgid "↓ {distance}% to exit"
 msgstr ""
 
-#: extension.js:67
+#: extension.js:70
 #, no-javascript-format
 msgid "↑ {distance}% to exit"
 msgstr ""
 
-#: extension.js:68
+#: extension.js:71
 #, no-javascript-format
 msgid "↑ {distance}% to re-enter"
 msgstr ""
 
-#: extension.js:69
+#: extension.js:72
 #, no-javascript-format
 msgid "↓ {distance}% to re-enter"
 msgstr ""
 
-#: extension.js:420
+#: extension.js:429
 #, no-javascript-format
 msgid "Pact: {pools} out of range"
 msgstr ""
 
-#: extension.js:421
+#: extension.js:430
 #, no-javascript-format
 msgid ""
 "The position has stopped earning trading fees until the price returns to its "
 "range."
 msgstr ""
 
-#: extension.js:428
+#: extension.js:437
 #, no-javascript-format
 msgid "Pact: {pools} close to the edge of its range"
 msgstr ""
 
-#: extension.js:431
+#: extension.js:440
 #, no-javascript-format
 msgid ""
 "A price move of {percent}% or less would take the position out of range, "
 "where it stops earning."
 msgstr ""
 
-#: extension.js:440
+#: extension.js:449
 #, no-javascript-format
 msgid "Pact: rewards to claim"
 msgstr ""
 
-#: extension.js:441
+#: extension.js:450
 #, no-javascript-format
 msgid "Your farm rewards are now worth more than {amount}."
 msgstr ""
 
-#: extension.js:590
+#: extension.js:599
 #, no-javascript-format
 msgid "Set wallet"
 msgstr ""
 
-#: extension.js:600
+#: extension.js:609
 #, no-javascript-format
 msgid "Error"
 msgstr ""
 
-#: extension.js:654
+#: extension.js:663
 #, no-javascript-format
 msgid "Add your Algorand address in Preferences to track Pact.fi pools."
 msgstr ""
 
-#: extension.js:660
+#: extension.js:669
 #, no-javascript-format
 msgid "Open Preferences"
 msgstr ""
 
-#: extension.js:672
+#: extension.js:681
 #, no-javascript-format
 msgid "Fetch failed: {error}"
 msgstr ""
 
-#: extension.js:673
+#: extension.js:682
 #, no-javascript-format
 msgid "Loading Pact pools…"
 msgstr ""
 
-#: extension.js:681
-#, no-javascript-format
-msgid "Click a pool or farm to pin it in the top bar · partial total"
-msgstr ""
-
-#: extension.js:682
+#: extension.js:691
 #, no-javascript-format
 msgid "Click a pool or farm to pin it in the top bar"
 msgstr ""
 
-#: extension.js:693
+#: extension.js:702
 #, no-javascript-format
 msgid "No Pact.fi positions found for configured wallet(s)."
 msgstr ""
 
-#: extension.js:717
+#: extension.js:747
 #, no-javascript-format
 msgid "{count} holding under {limit} · {value}"
 msgid_plural "{count} holdings under {limit} · {value}"
 msgstr[0] ""
 msgstr[1] ""
 
-#: extension.js:733
+#: extension.js:763
 #, no-javascript-format
 msgid "Updated {time}"
 msgstr ""
 
-#: extension.js:736
+#: extension.js:765
 #, no-javascript-format
-msgid "{count} pool"
-msgid_plural "{count} pools"
-msgstr[0] ""
-msgstr[1] ""
+msgid "partial total"
+msgstr ""
 
-#: extension.js:740
+#: extension.js:768
 #, no-javascript-format
 msgid "{count} holding unpriced"
 msgid_plural "{count} holdings unpriced"
 msgstr[0] ""
 msgstr[1] ""
 
-#: extension.js:745
-#, no-javascript-format
-msgid "{count} wallet"
-msgid_plural "{count} wallets"
-msgstr[0] ""
-msgstr[1] ""
-
-#: extension.js:747
+#: extension.js:773
 #, no-javascript-format
 msgid "stale"
 msgstr ""
 
-#: extension.js:749
+#: extension.js:775
 #, no-javascript-format
 msgid "amounts scaled, not real"
 msgstr ""
 
-#: extension.js:760
+#: extension.js:821
 #, no-javascript-format
 msgid "Hide amounts in top bar"
 msgstr ""
 
-#: extension.js:769
+#: extension.js:825
 #, no-javascript-format
 msgid "Scale amounts for a screenshot"
 msgstr ""
 
-#: extension.js:776
+#: extension.js:829
 #, no-javascript-format
 msgid "Refresh now"
 msgstr ""
 
-#: extension.js:777
+#: extension.js:830
 #, no-javascript-format
 msgid "Preferences"
 msgstr ""
 
-#: extension.js:803
+#: extension.js:858
 #, no-javascript-format
 msgid "Total Portfolio"
 msgstr ""
 
-#: extension.js:878
+#: extension.js:933
 #, no-javascript-format
 msgid "a day"
 msgstr ""
 
-#: extension.js:914
+#: extension.js:969
 #, no-javascript-format
 msgid "{apr} APR on pools and farms"
 msgstr ""
 
-#: extension.js:1017
+#: extension.js:1075
 #, no-javascript-format
 msgid "{apr} APR"
 msgstr ""
 
-#: extension.js:1019
+#: extension.js:1077
 #, no-javascript-format
 msgid "Not earning"
 msgstr ""
 
-#: extension.js:1037
-#, no-javascript-format
-msgid "{low} – {high} {quote}/{base} · now {now}"
-msgstr ""
-
-#: extension.js:1091
-#, no-javascript-format
-msgid "Fees since {date}"
-msgstr ""
-
-#: extension.js:1116
-#, no-javascript-format
-msgid "{share}% of pool"
-msgstr ""
-
-#: extension.js:1122
+#: extension.js:1157
 #, no-javascript-format
 msgid "in range"
 msgstr ""
 
-#: extension.js:1122
+#: extension.js:1157
 #, no-javascript-format
 msgid "out of range"
 msgstr ""
 
-#: extension.js:1134
+#: extension.js:1195
+#, no-javascript-format
+msgid "{share}% of pool"
+msgstr ""
+
+#: extension.js:1200
 #, no-javascript-format
 msgid "staked in farm"
 msgstr ""
 
-#: extension.js:1134
+#: extension.js:1200
 #, no-javascript-format
 msgid "incl. farm stake"
+msgstr ""
+
+#: extension.js:1211
+#, no-javascript-format
+msgid "Fees since {date}"
 msgstr ""
 
 #: prefs.js:18
@@ -512,6 +493,6 @@ msgstr ""
 msgid "Old farm"
 msgstr ""
 
-#: lib/pact.js:1371
+#: lib/pact.js:1379
 msgid "{change} in {hours} h"
 msgstr ""

@@ -24,9 +24,9 @@ The total is **Wallet + Liquidity + Farms + Rewards**, the same four parts as Pa
 - **Light and dark**: colours adapt to the shell theme.
 - **Small animations**: the ring draws itself when the menu opens, a range dot slides to where the price moved, and the top bar title pulses three times when a position leaves its range. They follow the system's animation setting.
 
-Click a pool or farm in the menu to pin it to the top bar instead of the total. Privacy mode hides every amount in the top bar until you open the menu. A middle click on the top bar opens Pact's app, on the pinned pool or farm if there is one.
+Click a pool or farm in the menu to pin it to the top bar instead of the total. Privacy mode hides every amount in the top bar until you open the menu. A middle click on the top bar opens Pact's app, on the pinned pool or farm if there is one. When the positions are taller than the screen, their list scrolls and the total and the buttons stay in view.
 
-To share a screenshot without showing what you hold, turn on "Scale amounts for a screenshot" in the menu: every amount is multiplied by a hidden number, the pool share is hidden, and a note in the menu says the amounts are not real. It turns itself off when the extension restarts.
+To share a screenshot without showing what you hold, press the camera button at the bottom of the menu ("Scale amounts for a screenshot"): every amount is multiplied by a hidden number, the pool share is hidden, and a note in the menu says the amounts are not real. It turns itself off when the extension restarts.
 
 The interface is in English and French. To add a language, copy `po/pact-pools@pxke.me.pot` to `po/<language>.po`, translate it and open a pull request.
 

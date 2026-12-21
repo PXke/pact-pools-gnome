@@ -438,6 +438,9 @@ test('farm rewards are computed per account, valued at the reward price and adde
     assert.equal(formatFarmRewards(position.rewards.slice(0, 1)), 'To claim: 9 RWD ($4.50)');
     assert.equal(portfolio.totals.rewards, 4.5);
     assert.equal(portfolio.totals.farms, 1000);
+    // Written like a pool, with the logos of the pool behind the staked token.
+    assert.equal(position.pairLabel, 'ALGO/USDC');
+    assert.deepEqual(position.logoAssetIds, ['0', '31566704']);
     assert.equal(portfolio.totals.all, 1004.5);
     assert.equal(portfolio.unpricedCount, 1);
     // Rewards do not earn: the APR is the farm's own.
@@ -585,6 +588,9 @@ test('the change of the total is measured against a sample at least a day old, f
     assert.equal(change.hours, 25);
     assert.equal(formatChange(change), '+$110.00 (+10.0%) in 25 h');
     assert.equal(formatChange({usd: -42.5, fraction: -0.034, hours: 24}), '-$42.50 (-3.4%) in 24 h');
+    // Under half a cent there is nothing to call a gain.
+    assert.equal(formatChange({usd: 0.0004, fraction: 0.0000001, hours: 44}), '$0.00 (0.0%) in 44 h');
+    assert.equal(formatChange({usd: 0.42, fraction: 0.0001, hours: 24}), '+$0.42 (+0.0%) in 24 h');
 
     // Samples older than two days are dropped; other wallets start a new history.
     history = recordTotal(history, at(48.5, 900));
