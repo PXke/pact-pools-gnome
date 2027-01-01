@@ -104,3 +104,5 @@ Rules for contributors and coding agents, and the facts about Pact's API and con
 ## License
 
 MIT, see [LICENSE](LICENSE).
+
+Made by [PXke, the independent Algorand newspaper](https://algorand.pxke.me/).
